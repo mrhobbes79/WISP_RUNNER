@@ -8,7 +8,7 @@ Está diseñado como una carta de amor a la industria de fixed wireless — y co
 - 🌎 **10 ciudades reales · 30 niveles** con landmarks icónicos
 - 📡 **Conceptos RF reales** (dBm, señal, clima, interferencia)
 - 🌐 **Trilingüe**: Español / English / Português
-- 🏢 **Perfecto para stands de feria y páginas de ISP**
+- 🏢 **Pensado para stands de feria y páginas de ISP** (con permiso previo, ver [LICENSE.md](LICENSE.md))
 
 ---
 
@@ -80,11 +80,13 @@ Todo con un tono ligero, humor y muchos guiños a la comunidad WISP.
 
 ## 🧩 Pensado para stands de feria y páginas de ISP
 
-WISP Runner 2 está diseñado para ser:
+Si eres un ISP u organizas eventos y quieres alojar el juego, ponerle tu marca o mostrarlo, pide permiso primero a través de https://github.com/mrhobbes79.
+
+Con ese permiso, WISP Runner 2 está diseñado para ser:
 
 - **Fácil de desplegar**
   - Un solo archivo `wisp_runner_2.html`.
-  - Se puede hostear en cualquier web estática.
+  - Con permiso, se puede alojar en cualquier web estática.
   - Funciona sin conexión: no carga nada de la red.
 
 - **Ideal para stands en eventos**
@@ -145,6 +147,8 @@ WISP Runner 2 ya es totalmente jugable, pero el foco de la versión 2.0 es dejar
 
 ### 4. Branding para ISPs y asociaciones
 
+Planeado, aún no existe. Usar tu marca requiere permiso por escrito.
+
 - [ ] Objeto `ISP_CONFIG` con:
   - Nombre del ISP/asociación.
   - Slogan corto.
@@ -164,7 +168,7 @@ WISP Runner 2 ya es totalmente jugable, pero el foco de la versión 2.0 es dejar
   - Tiempo total jugado.
   - Idioma elegido.
 - [ ] Hook opcional de analytics:
-  - Función `reportTelemetry(eventName, data)` que se puede conectar a un endpoint HTTP si el ISP lo desea.
+  - Función `reportTelemetry(eventName, data)` que se puede conectar a un endpoint HTTP si el ISP lo desea y tiene permiso.
   - Eventos recomendados:
     - `level_completed`
     - `city_unlocked`
@@ -193,17 +197,23 @@ WISP Runner 2 fue creado como un homenaje a la industria WISP y sus comunidades:
 - [ABRINT](https://abrint.com.br) — Associação Brasileira de Provedores de Internet  
 
 Si eres parte de un WISP o asociación y quieres:
-- Integrar el juego en tu sitio web,
-- Usarlo en un stand de feria,
-- O proponer la personalización con tu branding (planeada),
+- Alojar el juego en tu sitio web,
+- Mostrarlo en un stand de feria,
+- O proponer la personalización con tu marca (planeada),
 
-puedes abrir un issue en este repo o contactar a los maintainers.
+pide permiso a través de https://github.com/mrhobbes79.
 
 ---
 
 ## 📄 Licencia
 
-MIT — Juega, comparte, fórralo con tu branding (con créditos), y úsalo en tantos stands como quieras.
+[PolyForm Strict 1.0.0](LICENSE.md). Copyright 2026 Mesquite Tech S.A. de C.V. (Rigel Open Labs).
+
+- Gratis para jugar con fines no comerciales.
+- Sin permiso por escrito no se puede redistribuir el juego, crear versiones modificadas ni darle uso comercial.
+- Si eres un ISP u organizas eventos y quieres alojar el juego, ponerle tu marca o mostrarlo, pide permiso a través de https://github.com/mrhobbes79.
+
+Aplica a partir de esta versión: las copias publicadas antes bajo MIT conservan sus términos. Esto es un resumen; el texto que vale es el de [LICENSE.md](LICENSE.md).
 
 ---
 
