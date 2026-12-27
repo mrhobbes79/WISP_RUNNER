@@ -1,6 +1,6 @@
 # WISP Runner 2: especificación de la mejora visual
 
-Base: `8da26d5` (fix/playability). Prototipo: `wisp_runner_2.html` en esta carpeta. Parche: `../patches/wisp_runner_2.patch`, aplica limpio sobre esa base.
+Base: `8da26d5` (fix/playability). Aplicada en la rama `feat/visual-upgrade`. Lo que cambió al implementarla está en la sección 9; donde difiera del resto, manda la 9. Las rutas `../shots` y `../perf` eran del prototipo y no están en el repositorio.
 
 ## 1. La decisión
 
@@ -61,7 +61,7 @@ El clima es el del juego, no de la ciudad: lluvia (gotas y salpicaduras), viento
 
 **Regla:** no hay vehículos decorativos. Todo vehículo en el mapa es un rival.
 
-**Efectos.** Instalación: cuadros verdes con tinta, blancos al nacer, y el enlace aparece con paquetes en marcha. Pisada: sombra en la misma rejilla de píxel. No hay aterrizajes ni jefe en este juego. Para el nivel 30: al conectar la última antena, encender el valle por anillos (4 imágenes del fondo ya horneadas); **diseñado, no incluido en el prototipo**.
+**Efectos.** Instalación: cuadros verdes con tinta, blancos al nacer, y el enlace aparece con paquetes en marcha. Pisada: sombra en la misma rejilla de píxel. No hay aterrizajes ni jefe en este juego. Para el nivel 30: al conectar la última antena, encender el valle por anillos (4 imágenes del fondo ya horneadas); ver sección 9.
 
 **Efectos reducidos** (última opción del menú; por omisión sigue la preferencia del sistema y se guarda como `fxReduced`):
 
@@ -115,6 +115,21 @@ Misma medida que en BAND//WIDTH: porcentaje del contorno que llega a 3:1.
 
 ## 8. Fuera de esta entrega
 
-- Título, mapa de ciudades, instrucciones, escalada, alineación y negociación conservan su dibujo.
-- El técnico atraviesa edificios y se dibuja encima de ellos, como hoy. Ocultarlo detrás sería más realista, pero sin colisiones se perdería de vista.
+- El técnico atraviesa edificios y se dibuja encima de ellos, como antes: sin colisiones, ocultarlo lo perdería de vista.
 - `wisp_runner.html` (la versión 1) no se toca.
+
+## 9. Decisiones de la implementación
+
+| Tema | Decisión |
+|---|---|
+| Texto y HUD | Fuente de mapa de bits propia de 5x7 en la misma rejilla (14 px de altura de mayúscula en pantalla), con acentos EN/ES/PT. Sustituye al texto del sistema y a los emoji. |
+| Título y menús | El distrito de Monterrey dibujado por el propio juego. |
+| Mapa de ciudades | América en relieve con enlaces de fibra; la ficha usa el horizonte de cada ciudad. |
+| Escalada | También pasa al nuevo dibujo. La zona amarilla mide lo que acepta la regla. |
+| Pista de ESPACIO | Una sola, sobre el punto en el que ESPACIO actúa (menos de 1.2 casillas). |
+| Rótulos | Buscan un hueco libre alrededor de la camioneta; si no hay, se omiten. La pista nunca se omite. |
+| Técnico | Línea clara entre dos de tinta y una flecha encima. Al alinear se dibuja en la azotea que subió. |
+| Camionetas | Color sin el tinte de la ciudad, para distinguirlas de noche. |
+| Enlaces | Tinta continua y opaca; el débil pasa a `#FF7A66`. |
+| Nivel 30 | Cuatro anillos de luces, uno cada 0.3 s; el panel aparece a los 1.2 s. Con efectos reducidos, todo encendido desde el principio. |
+| Efectos reducidos | Solo se guarda lo que elija el jugador; sin elección, sigue al sistema aunque cambie. |

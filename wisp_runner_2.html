@@ -757,7 +757,7 @@ function bakeArc() { // elevation from -10 to 45 degrees, pivot at the lower lef
 }
 function drawAlignPanel(ctx) {
   if (G.state !== STATES.ALIGNING) return;
-  const w = 292, x = CW - w - 10, y = 48, h = 394, cx = x + w / 2;
+  const w = 292, x = CW - w - 10, y = 48, h = 414, cx = x + w / 2;
   const color = align.signal >= -65 ? C.ok : align.signal >= -75 ? C.warn : C.bad, quality = align.signal >= -65 ? T('qExcellent') : align.signal >= -75 ? T('qGood') : T('qWeak');
   panel(ctx, x, y, w, h, T('alignTitle'));
   // Instruments: compass and elevation
@@ -774,7 +774,7 @@ function drawAlignPanel(ctx) {
   say(ctx, quality, cx, dy + 256, { a: 'center', b: 1, c: color });
   wrap(T('target'), w - 24).forEach((l, i) => say(ctx, l, cx, dy + 282 + i * 20, { a: 'center', c: C.soft }));
   say(ctx, T('lockAntenna'), cx, y + h - 14, { a: 'center', b: 1, c: C.cyan });
-  if (G.weather === 'wind') { panel(ctx, x - 372, y, 364, 44); icon(ctx, 'wind', x - 344, y + 22); say(ctx, T('windWarn'), x - 324, y + 29, { c: C.orange }); }
+  if (G.weather === 'wind') { panel(ctx, 298, CH - 92, 364, 44); icon(ctx, 'wind', 326, CH - 70); say(ctx, T('windWarn'), 346, CH - 63, { c: C.orange }); }
 }
 
 // ── MODULE 9: CLIMBING MINI-GAME ──
@@ -1862,8 +1862,8 @@ function say(ctx, str, x, y, o = {}) {
   const w = textWidth(str, o);
   ctx.drawImage(t, snap(x - (o.a === 'center' ? w / 2 : o.a === 'right' ? w : 0)) - 2, snap(y) - 20 * s - 2);
 }
-function wrap(str, width) {
-  const lines = ['']; for (const word of str.split(' ')) { const i = lines.length - 1, next = lines[i] ? lines[i] + ' ' + word : word; if (textWidth(next) > width && lines[i]) lines.push(word); else lines[i] = next; }
+function wrap(str, width, o) {
+  const lines = ['']; for (const word of str.split(' ')) { const i = lines.length - 1, next = lines[i] ? lines[i] + ' ' + word : word; if (textWidth(next, o) > width && lines[i]) lines.push(word); else lines[i] = next; }
   return lines;
 }
 const blink = () => FX.reduced || Math.sin(performance.now() / 300) > -0.4 ? C.cream : '#8fa4cc';
@@ -1973,7 +1973,7 @@ const labelSpot = {};
 function drawLabels(ctx) {
   const taken = [[0, 0, CW, 44], [0, CH - 44, CW, 44], [MINI.x, MINI.y, MINI.w, MINI.h]]; // what no label may cover: HUD, markers, technician, vans
   const box = (q, l, t, w, h) => [q.sx + l, q.sy + t, w, h];
-  for (const p of G.installPoints) if (!p.done) taken.push(box(isoToScreen(p.x, p.y, p.floors), -24, -28, 48, 52));
+  for (const p of G.installPoints) if (!p.done) taken.push(box(isoToScreen(p.x, p.y, p.floors), -28, -32, 56, 60));
   taken.push(box(isoToScreen(tech.x, tech.y, tech.z), -18, -50, 36, 68));
   const vans = G.competitors.filter(c => c.active).map(c => ({ c, q: isoToScreen(c.x, c.y) })).filter(({ q }) => q.sx > 0 && q.sx < CW && q.sy > 40 && q.sy < CH - 40);
   for (const { q } of vans) taken.push(box(q, -32, -28, 64, 52));
@@ -2130,8 +2130,8 @@ function drawCitySelect(ctx) {
   panel(ctx, x, y, w, 560, T('selectCity'));
   ctx.fillStyle = C.ink; ctx.fillRect(x + 14, y + 52, w - 28, 154);
   ctx.drawImage(bg, c ? 80 : 340, 84, w - 32, 150, x + 16, y + 54, w - 32, 150);
-  const name = wrap(sel.name[G.lang], (w - 32) / 2); // size 2 text is twice as wide
-  name.forEach((l, i) => say(ctx, l, cx, y + 246 + i * 38, { a: 'center', s: textWidth(l, { s: 2 }) > w - 24 ? 1 : 2, c: C.cream }));
+  const big = sel.name[G.lang].split(' ').some(v => textWidth(v, { s: 2 }) > w - 24) ? { a: 'center', b: 1 } : { a: 'center', s: 2 }, name = wrap(sel.name[G.lang], w - 24, big); // a very long word drops one size
+  name.forEach((l, i) => say(ctx, l, cx, y + 246 + i * 38, big));
   let ly = y + 238 + name.length * 38;
   for (const l of wrap(sel.subtitle[G.lang], w - 32)) { say(ctx, l, cx, ly, { a: 'center', c: C.cyan }); ly += 24; }
   stars(ctx, G.cityStars[c], cx, ly + 10);
@@ -2146,8 +2146,7 @@ function drawCitySelect(ctx) {
 function drawLevelClear(ctx) {
   const w = 600, x = (CW - w) / 2, y = 208, city = CITY_DATA[G.cityIdx];
   panel(ctx, x, y, w, 264, `${city.name[G.lang]} — Lv.${G.level}`);
-  const big = { a: 'center', s: 2, ramp: 'leaf', c: C.ok };
-  say(ctx, T('levelClear'), CW / 2, y + 88, { ...big, ramp: undefined });
+  say(ctx, T('levelClear'), CW / 2, y + 88, { a: 'center', s: 2, c: C.ok });
   stars(ctx, G.levelInCity + 1, CW / 2, y + 114);
   say(ctx, `${T('score')}: ${G.score.toLocaleString()}`, CW / 2, y + 158, { a: 'center', b: 1 });
   if (G.signalArcs.length > 0 && G.signalArcs.every(a => a.quality === 'excellent')) say(ctx, `★ ${T('allExcellent')} ★`, CW / 2, y + 186, { a: 'center', c: C.warn });
