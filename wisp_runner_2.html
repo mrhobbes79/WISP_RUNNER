@@ -5,7 +5,6 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>WISP Runner 2 — Build the Network</title>
 <style>
-@import url('https://fonts.googleapis.com/css2?family=Nunito:wght@400;700;900&family=Space+Mono:wght@700&display=swap');
 *{margin:0;padding:0;box-sizing:border-box}
 body{background:#0D1117;display:flex;justify-content:center;align-items:center;min-height:100vh;font-family:'Nunito',sans-serif;overflow:hidden}
 #gameWrapper{position:relative}
@@ -1014,7 +1013,7 @@ function drawClimbUI(ctx) {
   ctx.arc(barX + barW/2, cy, 8, 0, Math.PI * 2);
   ctx.fill();
   ctx.fillStyle = '#FFF';
-  ctx.font = 'bold 8px Nunito';
+  ctx.font = 'bold 8px Nunito, sans-serif';
   ctx.textAlign = 'center';
   ctx.fillText('▲', barX + barW/2, cy + 3);
 
@@ -1022,7 +1021,7 @@ function drawClimbUI(ctx) {
   for (let f = 1; f <= climb.targetFloors; f++) {
     const fy = barY + 20 + barH - (f / climb.targetFloors) * barH * 0.9;
     ctx.fillStyle = '#78909C';
-    ctx.font = '10px Space Mono';
+    ctx.font = '10px Space Mono, monospace';
     ctx.textAlign = 'right';
     ctx.fillText(`${f}F`, barX - 10, fy + 3);
   }
@@ -1205,7 +1204,7 @@ function drawNegotiationUI(ctx) {
       ctx.fillStyle = '#00E676';
       const wins = ['CLIENT WON BACK!', '¡CLIENTE RECUPERADO!', 'CLIENTE RECUPERADO!'];
       ctx.fillText(wins[G.lang], CW/2, by + 120);
-      ctx.font = '14px Nunito';
+      ctx.font = '14px Nunito, sans-serif';
       ctx.fillStyle = '#FFF';
       const cont = ['Proceeding to install...', 'Procediendo a instalar...', 'Prosseguindo para instalar...'];
       ctx.fillText(cont[G.lang], CW/2, by + 155);
@@ -1213,7 +1212,7 @@ function drawNegotiationUI(ctx) {
       ctx.fillStyle = '#FF1744';
       const loses = ['CLIENT LOST', 'CLIENTE PERDIDO', 'CLIENTE PERDIDO'];
       ctx.fillText(loses[G.lang], CW/2, by + 120);
-      ctx.font = '14px Nunito';
+      ctx.font = '14px Nunito, sans-serif';
       ctx.fillStyle = '#FF9800';
       const retry = ['You can try again later', 'Puedes intentar de nuevo', 'Você pode tentar novamente'];
       ctx.fillText(retry[G.lang], CW/2, by + 155);
@@ -1222,7 +1221,7 @@ function drawNegotiationUI(ctx) {
 
   // ESC to cancel
   ctx.fillStyle = '#546E7A';
-  ctx.font = '11px Nunito';
+  ctx.font = '11px Nunito, sans-serif';
   ctx.textAlign = 'center';
   ctx.fillText('ESC: ' + T('back'), CW/2, by + bh - 10);
 }
@@ -1299,7 +1298,6 @@ function drawWeather(ctx) {
   if (G.flash > 0) {
     ctx.fillStyle = `rgba(255,255,255,${G.flash})`;
     ctx.fillRect(0, 0, CW, CH);
-    G.flash -= G.dt * 4;
   }
 }
 
@@ -1370,13 +1368,13 @@ function drawCompetitors(ctx) {
     ctx.fillStyle = comp.type === 'CABLE_VAN' ? '#1565C0' : comp.type === 'FIBER_CREW' ? '#F57F17' : '#B71C1C';
     ctx.fillRect(pos.sx - 10, pos.sy - 6, 20, 12);
     ctx.fillStyle = '#FFF';
-    ctx.font = 'bold 6px Nunito';
+    ctx.font = 'bold 6px Nunito, sans-serif';
     ctx.textAlign = 'center';
     ctx.fillText(comp.type === 'CABLE_VAN' ? 'CABLE' : comp.type === 'FIBER_CREW' ? 'FIBER' : 'JAM', pos.sx, pos.sy + 2);
     // Warning indicator toward target
     if (comp.arriveTimer > 0) {
       ctx.fillStyle = '#FF1744';
-      ctx.font = 'bold 14px Nunito';
+      ctx.font = 'bold 14px Nunito, sans-serif';
       ctx.fillText('⚠', pos.sx, pos.sy - 14);
     }
   });
@@ -1576,20 +1574,22 @@ function saveGame() {
     savedLevel: G.level,
     lang: G.lang,
   };
-  localStorage.setItem('wisprunner_save', JSON.stringify(data));
+  try { localStorage.setItem('wisprunner_save', JSON.stringify(data)); } catch(e) {} // storage blocked or full: play on without saving
 }
 
 function loadGame() {
   try {
     const data = JSON.parse(localStorage.getItem('wisprunner_save'));
     if (data) {
-      G.hiScore = data.hiScore || 0;
-      G.careerLevel = data.careerLevel || 1;
-      G.careerXP = data.careerXP || 0;
-      G.unlockedCities = data.unlockedCities || [true,false,false,false,false,false,false,false,false,false];
-      G.cityStars = data.cityStars || [0,0,0,0,0,0,0,0,0,0];
-      G.savedLevel = data.savedLevel || 0;
-      G.lang = data.lang ?? LANG.ES;
+      // The save is editable by anyone: clamp every field to its valid range
+      const int = (v, min, max, def) => Number.isFinite(v) ? Math.max(min, Math.min(max, Math.floor(v))) : def;
+      G.hiScore = int(data.hiScore, 0, Number.MAX_SAFE_INTEGER, 0);
+      G.careerLevel = int(data.careerLevel, 1, 30, 1);
+      G.careerXP = int(data.careerXP, 0, Number.MAX_SAFE_INTEGER, 0);
+      G.unlockedCities = CITY_DATA.map((_, i) => i === 0 || data.unlockedCities?.[i] === true);
+      G.cityStars = CITY_DATA.map((_, i) => int(data.cityStars?.[i], 0, 3, 0));
+      G.savedLevel = int(data.savedLevel, 0, 30, 0);
+      G.lang = int(data.lang, 0, 2, LANG.ES);
     }
   } catch(e) {}
 }
@@ -2123,7 +2123,7 @@ function drawMap(ctx) {
       ctx.stroke();
       // Antenna icon
       ctx.fillStyle = '#FFF';
-      ctx.font = '10px Nunito';
+      ctx.font = '10px Nunito, sans-serif';
       ctx.textAlign = 'center';
       ctx.fillText('◎', pos.sx, pos.sy - 3);
     }
@@ -2600,6 +2600,10 @@ function drawInstructions(ctx) {
 
 // ── MODULE 20: GAME UPDATE ──
 function update() {
+  // Screen effects decay in every state
+  if (G.shakeTimer > 0) G.shakeTimer -= G.dt;
+  if (G.flash > 0) G.flash -= G.dt * 4;
+
   switch (G.state) {
     case STATES.TITLE:
       updateTitle();
@@ -2752,9 +2756,6 @@ function updatePlaying() {
   if (justPressed('KeyQ')) { G.rotation = (G.rotation + 1) % 4; sfx('menuMove'); }
   if (justPressed('KeyE')) { G.rotation = (G.rotation + 3) % 4; sfx('menuMove'); }
 
-  // Shake decay
-  if (G.shakeTimer > 0) G.shakeTimer -= G.dt;
-
   // Weather
   updateWeather();
   if (!G.weather && Math.random() < 0.001) spawnWeather();
@@ -2875,7 +2876,7 @@ function render() {
         ctx.font = 'bold 36px Nunito, sans-serif';
         ctx.textAlign = 'center';
         ctx.fillText(T('paused'), CW/2, CH/2);
-        ctx.font = '14px Nunito';
+        ctx.font = '14px Nunito, sans-serif';
         ctx.fillText('ESC / P', CW/2, CH/2 + 35);
       }
       // Proximity hint + far-target waypoint arrow
@@ -2967,15 +2968,21 @@ function render() {
 }
 
 // ── MODULE 22: GAME LOOP ──
+// Fixed 60 Hz simulation: game speed does not depend on the display refresh rate
+const STEP = 1 / 60;
+let stepAcc = 0;
 function gameLoop(timestamp) {
-  G.dt = Math.min(0.05, (timestamp - G.lastTime) / 1000);
+  stepAcc += Math.min(0.1, Math.max(0, timestamp - G.lastTime) / 1000);
   G.lastTime = timestamp;
+  G.dt = STEP;
 
-  update();
+  // 2 ms of slack keeps 60 Hz displays at exactly one step per frame despite timestamp jitter
+  while (stepAcc >= STEP - 0.002) {
+    update();
+    G.keysJust = {}; // clear only after a step has seen them
+    stepAcc -= STEP;
+  }
   render();
-
-  // Clear just-pressed
-  G.keysJust = {};
 
   requestAnimationFrame(gameLoop);
 }
