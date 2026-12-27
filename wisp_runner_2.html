@@ -2055,12 +2055,13 @@ function drawMap(ctx) {
     for (let y = 0; y < size; y++) {
       const tile = map[x][y];
       const pos = isoToScreen(x, y);
-      drawList.push({ x, y, sortKey: x + y, type: tile.type, floors: tile.floors, pos });
+      const r = rotateCoords(x, y);
+      drawList.push({ x, y, sortKey: r.tx + r.ty, type: tile.type, floors: tile.floors, pos });
     }
   }
 
-  // Sort by depth (painter's algorithm)
-  drawList.sort((a, b) => a.sortKey - b.sortKey || a.x - b.x);
+  // Sort by on-screen depth, after camera rotation (painter's algorithm)
+  drawList.sort((a, b) => a.sortKey - b.sortKey);
 
   drawList.forEach(item => {
     const { pos, type, floors, x, y } = item;
@@ -2769,10 +2770,15 @@ function updatePlaying() {
 
   if (tech.z === 0) {
     // Ground movement
-    if (G.keys['ArrowUp'] || G.keys['KeyW']) { tech.y -= spd; moved = true; tech.facing = 'up'; }
-    if (G.keys['ArrowDown'] || G.keys['KeyS']) { tech.y += spd; moved = true; tech.facing = 'down'; }
-    if (G.keys['ArrowLeft'] || G.keys['KeyA']) { tech.x -= spd; moved = true; tech.facing = 'left'; }
-    if (G.keys['ArrowRight'] || G.keys['KeyD']) { tech.x += spd; moved = true; tech.facing = 'right'; }
+    let mx = 0, my = 0;
+    if (G.keys['ArrowUp'] || G.keys['KeyW']) { my -= spd; moved = true; tech.facing = 'up'; }
+    if (G.keys['ArrowDown'] || G.keys['KeyS']) { my += spd; moved = true; tech.facing = 'down'; }
+    if (G.keys['ArrowLeft'] || G.keys['KeyA']) { mx -= spd; moved = true; tech.facing = 'left'; }
+    if (G.keys['ArrowRight'] || G.keys['KeyD']) { mx += spd; moved = true; tech.facing = 'right'; }
+    // Keys are relative to the screen: undo the camera rotation to get the map direction
+    const o = unrotateCoords(0, 0), v = unrotateCoords(mx, my);
+    tech.x += v.tx - o.tx;
+    tech.y += v.ty - o.ty;
 
     // Clamp to map
     if (currentMap) {
