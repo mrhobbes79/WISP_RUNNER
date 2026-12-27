@@ -638,7 +638,7 @@ document.addEventListener('keydown', e => {
       G.easterEggBuffer = '';
     }
     if (G.easterEggBuffer.endsWith('MIMOSA')) {
-      addNotification('MIMOSA A5x UNLOCKED!', '#FFD600', CW/2, CH/2);
+      addNotification('MIMOSA A5x UNLOCKED! +5 dB', '#FFD600', CW/2, CH/2);
       sfx('excellent');
       G.eeMimosaBoost = true;
       G.easterEggBuffer = '';
@@ -788,6 +788,7 @@ function calcSignal() {
   }
   // City altitude bonus penalty
   if (G.cityIdx === 6) dbm -= 2; // Bogota altitude
+  if (G.eeMimosaBoost) dbm += 5;
   return Math.max(-100, Math.min(-40, dbm));
 }
 
@@ -960,6 +961,9 @@ function updateClimb() {
 
   // Auto climb slowly
   climb.progress += 0.3 * (G.weather === 'rain' ? 0.6 : 1);
+
+  // A zone left behind is lost; the next one becomes active
+  while (climb.zones[climb.currentZoneIdx] && climb.progress > climb.zones[climb.currentZoneIdx].pos + climb.zones[climb.currentZoneIdx].width) climb.currentZoneIdx++;
 
   // Check space press at grab zones
   if (justPressed('Space')) {
@@ -2213,6 +2217,11 @@ function drawMinimap() {
 }
 
 // ── MODULE 16: HUD ──
+// Rebuilding the HUD every frame replaced the language button mid-click
+function setHTML(el, html) {
+  if (el.lastHTML !== html) { el.lastHTML = html; el.innerHTML = html; }
+}
+
 function updateHUD() {
   const hudLeft = document.getElementById('hudLeft');
   const hudCenter = document.getElementById('hudCenter');
@@ -2225,19 +2234,18 @@ function updateHUD() {
     const timerColor = G.timer < 10 ? '#FF1744' : G.timer < 20 ? '#FFD600' : '#FFF';
     const timerBlink = G.timer < 10 && Math.sin(performance.now()/200) > 0 ? 'opacity:0.5' : '';
 
-    hudLeft.innerHTML = `<span style="color:#FF6D00">🔧 ${getCareerTitle()}</span>`;
-    hudCenter.innerHTML = `<span style="color:#00BCD4">${city.name[G.lang]}</span> <span>Lv.${G.level}</span> <span style="color:${timerColor};${timerBlink}">⏱ ${Math.floor(G.timer/60)}:${('0'+Math.floor(G.timer%60)).slice(-2)}</span> <span>📶 ${G.installed}/${G.required}</span>`;
+    setHTML(hudLeft, `<span style="color:#FF6D00">🔧 ${getCareerTitle()}</span>`);
+    setHTML(hudCenter, `<span style="color:#00BCD4">${city.name[G.lang]}</span> <span>Lv.${G.level}</span> <span style="color:${timerColor};${timerBlink}">⏱ ${Math.floor(G.timer/60)}:${('0'+Math.floor(G.timer%60)).slice(-2)}</span> <span>📶 ${G.installed}/${G.required}</span>`);
     const rotLabel = ['N','E','S','W'][G.rotation];
     const weatherIcon = G.weather ? `<span style="color:#FF9800">${G.weather === 'rain' ? '🌧' : G.weather === 'wind' ? '💨' : G.weather === 'lightning' ? '⚡' : '🌡️'}</span> ` : '';
-    hudRight.innerHTML = `${weatherIcon}<span style="color:#00BCD4;font-size:11px">🔄${rotLabel}</span>`;
+    setHTML(hudRight, `${weatherIcon}<span style="color:#00BCD4;font-size:11px">🔄${rotLabel}</span>`);
 
     let hearts = '';
     for (let i = 0; i < 3; i++) hearts += i < G.lives ? '♥' : '♡';
-    hudBL.innerHTML = `<span style="color:#FF1744;font-size:18px">${hearts}</span> <span>${T('score')}: ${G.score.toLocaleString()}</span>`;
-    hudBR.innerHTML = `<span>★ HI: ${G.hiScore.toLocaleString()}</span> <span style="cursor:pointer;pointer-events:auto" onclick="toggleLang()">[${['EN','ES','PT'][G.lang]}]</span>`;
+    setHTML(hudBL, `<span style="color:#FF1744;font-size:18px">${hearts}</span> <span>${T('score')}: ${G.score.toLocaleString()}</span>`);
+    setHTML(hudBR, `<span>★ HI: ${G.hiScore.toLocaleString()}</span> <span style="cursor:pointer;pointer-events:auto" onclick="toggleLang()">[${['EN','ES','PT'][G.lang]}]</span>`);
   } else {
-    hudLeft.innerHTML = hudCenter.innerHTML = hudRight.innerHTML = '';
-    hudBL.innerHTML = hudBR.innerHTML = '';
+    [hudLeft, hudCenter, hudRight, hudBL, hudBR].forEach(el => setHTML(el, ''));
   }
 }
 
@@ -2676,6 +2684,7 @@ function update() {
   if (G.shakeTimer > 0) G.shakeTimer -= G.dt;
   if (G.flash > 0) G.flash -= G.dt * 4;
 
+  if (justPressed('KeyL')) toggleLang();
   // In PLAYING, ALIGNING and NEGOTIATING, ESC keeps its own meaning
   if (ACTIVE_STATES.includes(G.state) && (justPressed('KeyP') || (G.state === STATES.CLIMBING && justPressed('Escape')))) pauseGame();
   else switch (G.state) {
