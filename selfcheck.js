@@ -1,0 +1,164 @@
+// Self-check for wisp_runner_2.html. No dependencies:  node selfcheck.js
+// Runs the real game loop with a fake DOM and real key events, with localStorage blocked:
+// a bot starts a new game from the menu and plays all 30 levels.
+const fs = require('fs'), path = require('path'), vm = require('vm'), assert = require('assert');
+const html = fs.readFileSync(path.join(__dirname, 'wisp_runner_2.html'), 'utf8');
+const code = html.match(/<script>([\s\S]*)<\/script>/)[1];
+assert(!/https?:\/\//.test(html), 'the game must not load anything from the network');
+
+function boot({ save, blocked, seed = 1 } = {}) {
+  const on = {}, store = { wisprunner_save: save };
+  const grad = { addColorStop() {} };
+  const ctx2d = new Proxy({}, {
+    get: (t, k) => k in t ? t[k] : k === 'measureText' ? () => ({ width: 50 }) : /Gradient$/.test(k) ? () => grad : () => {},
+    set: (t, k, v) => { t[k] = v; return true; },
+  });
+  const els = {};
+  const g = {
+    console, setTimeout: () => 0, setInterval: () => 0, clearInterval() {}, innerWidth: 960, innerHeight: 640,
+    performance: { now: () => g.now }, now: 0,
+    requestAnimationFrame: f => { g.raf = f; },
+    addEventListener: (e, f) => { on[e] = f; },
+    document: { addEventListener: (e, f) => { on[e] = f; }, getElementById: id => els[id] ??= { style: {}, getContext: () => ctx2d } },
+    localStorage: { getItem: k => store[k] ?? null, setItem: (k, v) => { store[k] = v; } },
+  };
+  g.window = g;
+  if (blocked) Object.defineProperty(g, 'localStorage', { get() { throw new Error('SecurityError'); } });
+  vm.createContext(g);
+  vm.runInContext(`{ let s = ${seed}; Math.random = () => (s = s * 48271 % 2147483647) / 2147483647; }`, g);
+  vm.runInContext(code + '\n;globalThis.x = { G, STATES, tech, align, climb, negotiate, isoToScreen };', g);
+  g.initAudio = () => {}; // no sound here
+  const held = new Set();
+  const game = {
+    ...g.x, on, store, g,
+    get state() { return Object.keys(g.x.STATES)[g.x.G.state]; },
+    frame(hz = 60) { g.now += 1000 / hz; g.raf(g.now); },
+    down(code) { held.add(code); on.keydown({ code, key: code, preventDefault() {} }); },
+    up(code) { held.delete(code); on.keyup({ code }); },
+    hold(codes) { for (const c of [...held]) if (!codes.includes(c)) game.up(c); for (const c of codes) if (!held.has(c)) game.down(c); },
+    press(code, hz = 60) { game.down(code); for (let i = 0; i < hz / 30; i++) game.frame(hz); game.up(code); },
+  };
+  return game;
+}
+
+// Drives the current level with the keyboard until it ends. Returns the final state.
+function play(b, hz = 60) {
+  const { G, tech, align, climb, negotiate } = b;
+  const level = G.level;
+  for (let i = 0; i < hz * 900; i++) {
+    let keys = [], space = false;
+    if (b.state === 'PLAYING') {
+      const d = p => Math.hypot(p.x - tech.x, p.y - tech.y);
+      const q = G.installPoints.filter(p => !p.done).sort((p, r) => d(p) - d(r))[0];
+      if (d(q) < 1) space = true;
+      else {
+        // steer on screen: hold the arrow that gets closest to the target from this camera
+        const from = b.isoToScreen(tech.x, tech.y), to = b.isoToScreen(q.x, q.y);
+        const u = (to.sx - from.sx) / 32, v = (to.sy - from.sy) / 16, right = u + v, down = v - u;
+        keys = [Math.abs(right) > 0.3 ? (right > 0 ? 'ArrowRight' : 'ArrowLeft') : (down > 0 ? 'ArrowDown' : 'ArrowUp')];
+      }
+    } else if (b.state === 'CLIMBING') {
+      const z = climb.zones[climb.currentZoneIdx];
+      space = !!z && Math.abs(climb.progress - z.pos) < z.width - 1;
+    } else if (b.state === 'ALIGNING' && !align.locked) {
+      const az = ((align.targetAz - align.azimuth + 540) % 360) - 180, el = align.targetEl - align.elevation;
+      if (Math.abs(az) > 4) keys.push(az > 0 ? 'ArrowRight' : 'ArrowLeft');
+      if (Math.abs(el) > 2) keys.push(el > 0 ? 'ArrowUp' : 'ArrowDown');
+      space = !keys.length && align.signal > -62;
+    } else if (b.state === 'NEGOTIATING' && negotiate.phase === 'bidding') {
+      space = Math.abs(negotiate.cursor - negotiate.sweetSpot) < negotiate.sweetWidth / 2 - 2;
+    } else if (b.state === 'LEVEL_CLEAR' || b.state === 'GAME_OVER') break;
+    b.hold(space && i % 2 ? [...keys, 'Space'] : keys);
+    b.frame(hz);
+  }
+  b.hold([]);
+  assert.strictEqual(G.level, level);
+  return b.state;
+}
+
+const FULL = JSON.stringify({ cityStars: Array(10).fill(3), unlockedCities: Array(10).fill(true), careerXP: 900, careerLevel: 2, helpSeen: true, lang: 0 });
+
+// 1. Whole campaign from the menu, storage blocked, at two refresh rates and all four camera angles
+for (const [hz, seed] of [[60, 1], [144, 7]]) {
+  const b = boot({ blocked: true, seed }), { G } = b;
+  const render = b.g.render; let n = 0;
+  b.g.render = () => { if (n++ % 40 === 0) render(); }; // drawing is slow and does not affect the simulation
+  b.press('ArrowRight', hz); // saves the language: used to freeze the game
+  b.press('Enter', hz);
+  assert.strictEqual(b.state, 'INSTRUCTIONS', 'first play shows the help');
+  b.press('Escape', hz);
+  let hearts = 0, gameOvers = 0;
+  for (let level = 1; level <= 30;) {
+    assert.strictEqual(b.state, 'PLAYING'); assert.strictEqual(G.level, level);
+    for (let r = 0; r < level % 4; r++) b.press('KeyQ', hz);
+    const before = G.lives, end = play(b, hz);
+    hearts += before - G.lives;
+    if (end === 'LEVEL_CLEAR') {
+      level++;
+      b.press('Enter', hz);
+      if (level <= 30 && level % 3 === 1) b.press('Enter', hz); // city select offers the new city
+    } else {
+      assert.strictEqual(end, 'GAME_OVER', `level ${level} stuck in ${end}`);
+      assert(++gameOvers < 5, 'too many game overs');
+      b.press('Enter', hz);
+      while (b.g.titleItems()[G.titleSelection] !== 'continueGame') b.press('ArrowDown', hz);
+      b.press('Enter', hz);
+    }
+  }
+  assert.deepStrictEqual([...G.cityStars], Array(10).fill(3));
+  console.log(`ok  30 levels at ${hz} Hz, storage blocked (hearts lost: ${hearts}, game overs: ${gameOvers})`);
+}
+
+// 2. Altered saves are repaired
+for (const save of ['{oops', '7', '{"cityStars":[-1],"lang":9}', '{"unlockedCities":7,"cityStars":"x","lang":1.5,"careerLevel":"a","hiScore":{}}', '{"cityStars":[9,null],"careerLevel":1e9,"careerXP":-4}']) {
+  const b = boot({ save }), { G } = b;
+  assert([0, 1, 2].includes(G.lang) && G.cityStars.length === 10 && G.cityStars.every(s => [0, 1, 2, 3].includes(s)) && G.unlockedCities[0] === true, save);
+  assert(G.careerLevel >= 1 && G.careerLevel <= 30 && G.careerXP >= 0 && Number.isFinite(G.hiScore), save);
+  b.g.playLevel(0, G.cityStars[0] % 3); b.frame(); b.press('Escape'); b.frame();
+  assert.strictEqual(b.state, 'PLAYING', save);
+}
+console.log('ok  altered saves');
+
+// 3. New Game asks before erasing; finished levels can be replayed
+{
+  const b = boot({ save: FULL }), { G } = b;
+  b.press('Enter'); assert.strictEqual(b.state, 'CONFIRM_NEW');
+  b.press('Enter'); assert.strictEqual(b.state, 'TITLE'); assert.strictEqual(G.cityStars[9], 3);
+  b.press('ArrowDown'); b.press('ArrowDown'); b.press('Enter'); assert.strictEqual(b.state, 'CITY_SELECT');
+  b.press('ArrowUp'); b.press('Enter'); assert.strictEqual(G.level, 1);
+  b.press('KeyP'); b.press('KeyM'); assert.strictEqual(b.state, 'TITLE');
+  b.press('Enter'); b.press('ArrowRight'); b.press('Enter');
+  assert.deepStrictEqual([G.level, G.careerLevel, G.careerXP, G.cityStars[9], G.unlockedCities[1]], [1, 1, 0, 0, false]);
+  assert.strictEqual(JSON.parse(b.store.wisprunner_save).cityStars[0], 0);
+  console.log('ok  menus');
+}
+
+// 4. Hearts: running out of time costs one and retries; a storm costs at most one, only when exposed
+{
+  const b = boot({ save: FULL }), { G } = b;
+  b.g.startLevel(9, 2);
+  for (const left of [2, 1]) { G.timer = 0.01; b.frame(); b.frame(); assert.deepStrictEqual([b.state, G.lives, G.level], ['PLAYING', left, 30]); assert(G.timer > 60); }
+  G.timer = 0.01; b.frame(); b.frame(); assert.strictEqual(b.state, 'GAME_OVER');
+  const storm = () => { G.weather = 'lightning'; G.weatherTimer = 1e9; G.strikeGrace = 3; };
+  G.lives = 3; b.g.startLevel(9, 2); G.timer = 1e9; G.competitors = []; storm();
+  for (let i = 0; i < 9000; i++) b.frame();
+  assert.strictEqual(G.lives, 3, 'safe on the ground');
+  b.g.startClimb(G.installPoints[0]);
+  for (let i = 0; i < 9000; i++) b.frame();
+  assert.deepStrictEqual([b.state, G.lives], ['ALIGNING', 2]);
+  console.log('ok  hearts');
+}
+
+// 5. Pause while climbing; keys released on blur
+{
+  const b = boot({ save: FULL }), { G, climb } = b;
+  b.g.startLevel(0, 0); b.down('ArrowDown'); b.frame();
+  b.g.startClimb(G.installPoints[0]);
+  for (const key of ['Escape', 'KeyP']) {
+    b.press(key); assert.strictEqual(b.state, 'PAUSED');
+    const p = climb.progress; for (let i = 0; i < 60; i++) b.frame(); assert.strictEqual(climb.progress, p);
+    b.press(key); assert.strictEqual(b.state, 'CLIMBING');
+  }
+  b.on.blur(); assert.strictEqual(b.state, 'PAUSED'); assert(!G.keys.ArrowDown);
+  console.log('ok  pause and blur');
+}
