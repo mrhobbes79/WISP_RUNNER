@@ -15,7 +15,7 @@ function boot({ save, blocked, system = false, seed = 1 } = {}) {
   });
   const els = {};
   const g = {
-    console, setTimeout: () => 0, setInterval: () => 0, clearInterval() {}, innerWidth: 960, innerHeight: 640,
+    console, setTimeout: () => 0, setInterval: () => 0, clearInterval() {}, innerWidth: 960, innerHeight: 640, devicePixelRatio: 1,
     performance: { now: () => g.now }, now: 0, matchMedia: () => ({ matches: system }),
     requestAnimationFrame: f => { g.raf = f; },
     addEventListener: (e, f) => { on[e] = f; },
@@ -26,7 +26,7 @@ function boot({ save, blocked, system = false, seed = 1 } = {}) {
   if (blocked) Object.defineProperty(g, 'localStorage', { get() { throw new Error('SecurityError'); } });
   vm.createContext(g);
   vm.runInContext(`{ let s = ${seed}; Math.random = () => (s = s * 48271 % 2147483647) / 2147483647; }`, g);
-  vm.runInContext(code + '\n;globalThis.x = { G, STATES, tech, align, climb, negotiate, isoToScreen, FX };', g);
+  vm.runInContext(code + '\n;globalThis.x = { G, STATES, tech, align, climb, negotiate, isoToScreen, FX, STRINGS, CITY_DATA, GLYPHS, MARKS, textWidth };', g);
   g.initAudio = () => {}; // no sound here
   const held = new Set();
   const game = {
@@ -194,4 +194,18 @@ console.log('ok  reduced effects');
   assert.strictEqual(b.state, 'TITLE');
   assert(Math.abs(b.g.calcSignal() - before - 5) < 1e-9);
   console.log('ok  MIMOSA +5 dB');
+}
+
+// 8. Every text has its letters in the bitmap font and fits its place in the three languages
+{
+  const { STRINGS, CITY_DATA, GLYPHS, MARKS, textWidth } = boot();
+  const all = [...Object.values(STRINGS).flat(), ...CITY_DATA.flatMap(c => [...c.name, ...c.subtitle, ...c.tip])];
+  for (const ch of new Set(all.join(''))) { const [base, mark] = ch.normalize('NFD'); assert(GLYPHS[ch] || (/[ -~]/.test(base) && (!mark || MARKS[mark])), `no glyph for ${ch}`); }
+  const fits = (key, width, o) => STRINGS[key].forEach(t => assert(textWidth(t, o) <= width, `${key} too wide: ${t} (${textWidth(t, o)} > ${width})`));
+  for (const key in STRINGS) if (/^instr[A-Z]/.test(key)) fits(key, 820);
+  for (const key of ['newGame', 'continueGame', 'quickCity', 'instructions', 'credits', 'fxFull', 'fxReduced']) fits(key, 300, { b: 1 });
+  for (const key of ['press', 'back', 'selectCity']) fits(key, 296);
+  for (const key of ['alignTitle', 'signalStrength', 'lockAntenna']) fits(key, 276);
+  fits('levelClear', 580, { s: 2 }); fits('gameOver', 500, { s: 2 }); fits('allExcellent', 540); fits('copyright', 840); fits('eraseConfirm', 590); fits('climbPrompt', 344); fits('windWarn', 312);
+  console.log('ok  texts');
 }

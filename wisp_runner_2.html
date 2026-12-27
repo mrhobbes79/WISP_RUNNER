@@ -6,38 +6,16 @@
 <title>WISP Runner 2 — Build the Network</title>
 <style>
 *{margin:0;padding:0;box-sizing:border-box}
-body{background:#0D1117;display:flex;justify-content:center;align-items:center;height:100vh;font-family:'Nunito',sans-serif;overflow:hidden}
+body{background:#0a0e22;display:flex;justify-content:center;align-items:center;height:100vh;overflow:hidden}
 #gameWrapper{position:relative}
-canvas{display:block;border-radius:8px;box-shadow:0 0 60px rgba(0,188,212,0.3)}
-#hud{position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none;font-family:'Nunito',sans-serif}
-#topBar{display:flex;justify-content:space-between;align-items:center;padding:8px 16px;background:#0D47A1;color:#fff;font-size:14px;font-weight:700}
-#bottomBar{position:absolute;bottom:0;width:100%;display:flex;justify-content:space-between;align-items:center;padding:8px 16px;background:#0D47A1;color:#fff;font-size:14px;font-weight:700}
-.hud-section{display:flex;align-items:center;gap:10px}
-#alignPanel{position:absolute;right:16px;top:50%;transform:translateY(-50%);background:#0D1117;border:2px solid #00BCD4;border-radius:12px;padding:16px;font-family:'Space Mono',monospace;color:white;display:none;pointer-events:none;min-width:220px}
-#alignPanel h3{text-align:center;color:#00BCD4;margin-bottom:8px;font-size:13px}
-.align-row{display:flex;justify-content:space-between;margin:4px 0;font-size:12px}
-.signal-bar{height:16px;background:#263238;border-radius:8px;margin:6px 0;overflow:hidden}
-.signal-fill{height:100%;border-radius:8px;transition:width 0.15s}
-.signal-label{text-align:center;font-size:18px;font-weight:bold;margin:4px 0}
-#minimap{position:absolute;right:12px;bottom:48px;width:120px;height:120px;background:rgba(0,0,0,0.5);border:1px solid #00BCD4;border-radius:8px;pointer-events:none}
+canvas{display:block}
+#langButton{position:absolute;right:8px;bottom:0;width:60px;height:40px;background:none;border:0;cursor:pointer;display:none}
 </style>
 </head>
 <body>
 <div id="gameWrapper">
-<canvas id="gameCanvas" width="960" height="640"></canvas>
-<div id="hud">
-<div id="topBar">
-<div class="hud-section" id="hudLeft"></div>
-<div class="hud-section" id="hudCenter"></div>
-<div class="hud-section" id="hudRight"></div>
-</div>
-<div id="bottomBar">
-<div class="hud-section" id="hudBL"></div>
-<div class="hud-section" id="hudBR"></div>
-</div>
-</div>
-<div id="alignPanel"></div>
-<canvas id="minimap" width="120" height="120"></canvas>
+<canvas id="gameCanvas" width="960" height="640" role="img" aria-label="WISP Runner 2"></canvas>
+<button id="langButton" tabindex="-1" aria-label="Idioma / Language / Idioma (L)"></button>
 </div>
 <script>
 // ============================================================
@@ -244,15 +222,6 @@ function screenToIso(sx, sy) {
   const rty = (ay / (TILE_H/2) - ax / (TILE_W/2)) / 2;
   const un = unrotateCoords(rtx, rty);
   return { tx: Math.floor(un.tx), ty: Math.floor(un.ty) };
-}
-
-function shadeColor(color, percent) {
-  const num = parseInt(color.replace('#',''), 16);
-  const amt = Math.round(2.55 * percent);
-  const R = Math.max(0, Math.min(255, (num >> 16) + amt));
-  const Gr = Math.max(0, Math.min(255, (num >> 8 & 0x00FF) + amt));
-  const B = Math.max(0, Math.min(255, (num & 0x0000FF) + amt));
-  return '#' + (0x1000000 + R * 0x10000 + Gr * 0x100 + B).toString(16).slice(1);
 }
 
 // ── MODULE 4: CITY MAP GENERATOR ──
@@ -600,16 +569,21 @@ function bakeTech(view, step, flip, helmet, ghost) {
   return (ghost ? p.mesh() : p).canvas();
 }
 const techTrail = [];
+function drawTechSprite(ctx, cx, cy, view, step, flip, helmet, noShadow) { // feet at (cx, cy)
+  const x = snap(cx), y = snap(cy);
+  if (!noShadow) { ctx.fillStyle = 'rgba(20,18,31,0.45)'; ctx.fillRect(x - 14, y - 2, 26, 4); ctx.fillRect(x - 10, y - 4, 18, 8); } // on the fat-pixel grid
+  ctx.drawImage(techSprite(view, step, flip, helmet, false), x - 14, y - 44);
+}
+const techSprite = (view, step, flip, helmet, ghost) => baked(`tech${view}${step}${flip}${helmet}${ghost}`, () => bakeTech(view, step, flip, helmet, ghost));
 function drawTechnician(ctx) {
-  const pos = isoToScreen(tech.x, tech.y, tech.z), x = snap(pos.sx), y = snap(pos.sy + TILE_H / 2), walking = tech.state === 'walking';
-  const helmet = G.careerLevel <= 10 ? 0 : G.careerLevel <= 20 ? 1 : G.careerLevel <= 25 ? 2 : 3, view = tech.facing === 'up' || tech.facing === 'left' ? 'back' : 'front', flip = tech.facing === 'down' || tech.facing === 'left';
-  const step = walking && !FX.reduced ? Math.floor(tech.animTimer * 8) % 4 : 0, spr = g => baked(`tech${view}${step}${flip}${helmet}${g}`, () => bakeTech(view, step, flip, helmet, g));
-  ctx.fillStyle = 'rgba(20,18,31,0.45)'; // shadow on the fat-pixel grid
-  ctx.fillRect(x - 14, y - 2, 26, 4); ctx.fillRect(x - 10, y - 4, 18, 8);
+  const pos = isoToScreen(tech.x, tech.y, tech.z), walking = tech.state === 'walking', helmet = helmetIdx();
+  const view = tech.facing === 'up' || tech.facing === 'left' ? 'back' : 'front', flip = tech.facing === 'down' || tech.facing === 'left', step = walking && !FX.reduced ? Math.floor(tech.animTimer * 8) % 4 : 0;
   // motion smear of the period: two screen-door copies, only once the career perks make him fast
-  if (walking && moveSpeed() > 3 && !FX.reduced) { techTrail.push([tech.x, tech.y]); if (techTrail.length > 9) techTrail.shift(); for (const i of [0, 4]) if (techTrail[i]) { const q = isoToScreen(...techTrail[i]); ctx.drawImage(spr(true), snap(q.sx) - 14, snap(q.sy + TILE_H / 2) - 44); } }
-  else techTrail.length = 0;
-  ctx.drawImage(spr(false), x - 14, y - 44);
+  if (walking && moveSpeed() > 3 && !FX.reduced) {
+    techTrail.push([tech.x, tech.y]); if (techTrail.length > 9) techTrail.shift();
+    for (const i of [0, 4]) if (techTrail[i]) { const q = isoToScreen(...techTrail[i]); ctx.drawImage(techSprite(view, step, flip, helmet, true), snap(q.sx) - 14, snap(q.sy + TILE_H / 2) - 44); }
+  } else techTrail.length = 0;
+  drawTechSprite(ctx, pos.sx, pos.sy + TILE_H / 2, view, step, flip, helmet);
 }
 
 function getCareerTitle() {
@@ -668,7 +642,6 @@ function updateAlignment() {
     tech.z = 0;
     tech.onBuilding = null;
     tech.state = 'idle';
-    document.getElementById('alignPanel').style.display = 'none';
     return;
   }
 
@@ -682,7 +655,6 @@ function updateAlignment() {
       tech.z = 0;
       tech.onBuilding = null;
       tech.state = 'idle';
-      document.getElementById('alignPanel').style.display = 'none';
       // Level complete check against the original required count, not dynamic availablePoints
       if (G.installed >= G.required) {
         levelComplete();
@@ -770,27 +742,37 @@ function updateAlignment() {
   }
 }
 
-function renderAlignPanel() {
-  const panel = document.getElementById('alignPanel');
-  if (G.state !== STATES.ALIGNING) { panel.style.display = 'none'; return; }
-  panel.style.display = 'block';
-
-  const sigPct = Math.max(0, Math.min(100, (align.signal + 100) * 2));
-  const sigColor = align.signal >= -65 ? '#00E676' : align.signal >= -75 ? '#FFD600' : '#FF1744';
-  const sigLabel = align.signal >= -65 ? T('qExcellent') : align.signal >= -75 ? T('qGood') : T('qWeak');
-
-  panel.innerHTML = `
-    <h3>${T('alignTitle')}</h3>
-    <div class="align-row"><span>${T('azimuth')}:</span><span>← ${Math.round(align.azimuth)}° →</span></div>
-    <div class="align-row"><span>${T('elevation')}:</span><span>↑ ${align.elevation > 0 ? '+' : ''}${Math.round(align.elevation)}° ↓</span></div>
-    <hr style="border-color:#00BCD4;margin:8px 0">
-    <div style="font-size:11px;color:#90A4AE">${T('signalStrength')}:</div>
-    <div class="signal-bar"><div class="signal-fill" style="width:${sigPct}%;background:${sigColor}"></div></div>
-    <div class="signal-label" style="color:${sigColor}">${Math.round(align.signal)} dBm [${sigLabel}]</div>
-    <div style="font-size:10px;color:#90A4AE;margin-top:4px">${T('target')}</div>
-    <div style="text-align:center;margin-top:8px;color:#00BCD4;font-size:12px">${T('lockAntenna')}</div>
-    ${G.weather === 'wind' ? `<div style="color:#FF9800;font-size:10px;margin-top:4px">⚠ ${T('windWarn')}</div>` : ''}
-  `;
+function bakeDial() { // round instrument: a mark every 30 degrees
+  const p = new Px(54, 54); p.ball(27, 27, 26, RAW.metal, 0.2, 0.9); p.ball(27, 27, 23, RAW.tank, 0, 0.3);
+  for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6, r = i % 3 ? 20 : 18; p.line(27 + Math.sin(a) * r, 27 - Math.cos(a) * r, 27 + Math.sin(a) * 22, 27 - Math.cos(a) * 22, RAW.white, i % 3 ? 0.4 : 1); }
+  return p.canvas();
+}
+function bakeArc() { // elevation from -10 to 45 degrees, pivot at the lower left
+  const p = new Px(54, 54);
+  for (let y = 0; y < 54; y++) for (let x = 0; x < 54; x++) { const dx = x - 6, dy = 42 - y, r = Math.hypot(dx, dy), a = Math.atan2(dy, dx) * 180 / Math.PI; if (a >= -12 && a <= 47 && r < 46) p.put(x, y, r > 43 ? RAW.metal : RAW.tank, r > 43 ? 0.8 : 0.15); }
+  for (const g of [-10, 0, 15, 30, 45]) { const a = g * Math.PI / 180; p.line(6 + Math.cos(a) * 37, 42 - Math.sin(a) * 37, 6 + Math.cos(a) * 42, 42 - Math.sin(a) * 42, RAW.white, g ? 0.5 : 1); }
+  return p.canvas();
+}
+function drawAlignPanel(ctx) {
+  if (G.state !== STATES.ALIGNING) return;
+  const w = 292, x = CW - w - 10, y = 48, h = 394, cx = x + w / 2;
+  const color = align.signal >= -65 ? C.ok : align.signal >= -75 ? C.warn : C.bad, quality = align.signal >= -65 ? T('qExcellent') : align.signal >= -75 ? T('qGood') : T('qWeak');
+  panel(ctx, x, y, w, h, T('alignTitle'));
+  // Instruments: compass and elevation
+  const dy = y + 74, az = align.azimuth * Math.PI / 180, el = align.elevation * Math.PI / 180;
+  say(ctx, T('azimuth'), x + 72, dy - 8, { a: 'center', c: C.soft }); say(ctx, T('elevation'), x + 218, dy - 8, { a: 'center', c: C.soft });
+  ctx.drawImage(baked('dial', bakeDial), x + 18, dy); ctx.drawImage(baked('elev', bakeArc), x + 164, dy);
+  const nx = x + 72, ny = dy + 54; pxLine(ctx, nx, ny, nx - Math.sin(az) * 14, ny + Math.cos(az) * 14, 4, '#9aa8c4'); pxLine(ctx, nx, ny, nx + Math.sin(az) * 34, ny - Math.cos(az) * 34, 4, C.orange);
+  const ex = x + 176, ey = dy + 84; pxLine(ctx, ex, ey, ex + Math.cos(el) * 72, ey - Math.sin(el) * 72, 4, C.orange); ctx.fillStyle = C.cream; ctx.fillRect(nx - 4, ny - 4, 8, 8); ctx.fillRect(ex - 4, ey - 4, 8, 8);
+  say(ctx, `← ${Math.round(align.azimuth)}° →`, x + 72, dy + 132, { a: 'center', b: 1 }); say(ctx, `↑ ${align.elevation > 0 ? '+' : ''}${Math.round(align.elevation)}° ↓`, x + 218, dy + 132, { a: 'center', b: 1 });
+  // Signal: 24 lamps from -100 to -50 dBm, coloured by quality
+  say(ctx, T('signalStrength'), cx, dy + 166, { a: 'center', c: C.soft });
+  for (let i = 0; i < 24; i++) { const v = -100 + (i + 0.5) * 50 / 24, on = align.signal >= v; ctx.fillStyle = v >= -65 ? (on ? C.ok : '#0c4a34') : v >= -75 ? (on ? C.warn : '#54451e') : (on ? C.bad : '#54242c'); ctx.fillRect(x + 26 + i * 10, dy + 176, 8, 18); }
+  say(ctx, `${Math.round(align.signal)} dBm`, cx, dy + 230, { a: 'center', s: 2, c: color });
+  say(ctx, quality, cx, dy + 256, { a: 'center', b: 1, c: color });
+  wrap(T('target'), w - 24).forEach((l, i) => say(ctx, l, cx, dy + 282 + i * 20, { a: 'center', c: C.soft }));
+  say(ctx, T('lockAntenna'), cx, y + h - 14, { a: 'center', b: 1, c: C.cyan });
+  if (G.weather === 'wind') { panel(ctx, x - 372, y, 364, 44); icon(ctx, 'wind', x - 344, y + 22); say(ctx, T('windWarn'), x - 324, y + 29, { c: C.orange }); }
 }
 
 // ── MODULE 9: CLIMBING MINI-GAME ──
@@ -868,62 +850,34 @@ function updateClimb() {
   }
 }
 
-function drawClimbUI(ctx) {
-  if (G.state !== STATES.CLIMBING) return;
-
-  const barX = CW / 2 - 15;
-  const barY = 80;
-  const barH = CH - 180;
-  const barW = 30;
-
-  // Background
-  ctx.fillStyle = 'rgba(13,17,23,0.92)';
-  ctx.fillRect(CW/2 - 120, 46, 240, CH - 106);
-
-  // Title
-  ctx.fillStyle = '#00BCD4';
-  ctx.font = 'bold 16px Nunito, sans-serif';
-  ctx.textAlign = 'center';
-  ctx.fillText(T('climbing'), CW/2, barY - 10);
-  ctx.fillStyle = '#90A4AE';
-  ctx.font = '11px Space Mono, monospace';
-  ctx.fillText(T('climbPrompt'), CW/2, barY + 5);
-
-  // Vertical bar
-  ctx.fillStyle = '#263238';
-  ctx.fillRect(barX, barY + 20, barW, barH);
-
-  // Grab zones
-  climb.zones.forEach((z, i) => {
-    const zy = barY + 20 + barH - (z.pos / climb.target) * barH;
-    ctx.fillStyle = z.hit ? '#00E676' : (i === climb.currentZoneIdx ? '#FFD600' : '#455A64');
-    ctx.fillRect(barX - 4, zy - z.width, barW + 8, z.width * 2);
-    if (i === climb.currentZoneIdx && !z.hit) {
-      ctx.strokeStyle = '#FFD600';
-      ctx.lineWidth = 2;
-      ctx.strokeRect(barX - 4, zy - z.width, barW + 8, z.width * 2);
-    }
-  });
-
-  // Climber position
-  const cy = barY + 20 + barH - (climb.progress / climb.target) * barH;
-  ctx.fillStyle = '#FF6D00';
-  ctx.beginPath();
-  ctx.arc(barX + barW/2, cy, 8, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = '#FFF';
-  ctx.font = 'bold 8px Nunito, sans-serif';
-  ctx.textAlign = 'center';
-  ctx.fillText('▲', barX + barW/2, cy + 3);
-
-  // Floor markers
-  for (let f = 1; f <= climb.targetFloors; f++) {
-    const fy = barY + 20 + barH - (f / climb.targetFloors) * barH * 0.9;
-    ctx.fillStyle = '#78909C';
-    ctx.font = '10px Space Mono, monospace';
-    ctx.textAlign = 'right';
-    ctx.fillText(`${f}F`, barX - 10, fy + 3);
+function bakeFacade() { // section of the building being climbed
+  const p = new Px(66, 230);
+  for (let y = 0; y < 230; y++) for (let x = 0; x < 66; x++) {
+    const m = y % 26, w = x % 22, win = w > 4 && w < 17 && m > 6 && m < 19;
+    p.put(x, y, win ? RAW.glass : RAW.terra, win ? 0.3 + (18 - m) * 0.025 + (w - m * 0.5 > 4 && w - m * 0.5 < 7 ? 0.2 : 0) : m < 2 ? 0.3 : m === 19 ? 0.95 : 0.5 + x / 66 * 0.14 + (fbm(x / 6, y / 6, 4) - 0.5) * 0.3);
   }
+  return p.canvas();
+}
+function drawClimbUI(ctx) {
+  const top = 100, h = CH - 180, x = CW / 2 - 66, w = 132, at = v => top + h - v / climb.target * h;
+  panel(ctx, CW / 2 - 180, 44, 360, CH - 88);
+  say(ctx, T('climbing'), CW / 2, 74, { a: 'center', b: 1, c: C.cyan });
+  say(ctx, T('climbPrompt'), CW / 2, 94, { a: 'center', c: C.warn });
+  ctx.drawImage(baked('facade', bakeFacade), x, top);
+  for (let f = 1; f <= climb.targetFloors; f++) say(ctx, `${f}F`, x - 44, top + h - f / climb.targetFloors * h * 0.9 + 7, { a: 'right', c: C.soft });
+  climb.zones.forEach((z, i) => { // the other zones only as marks: at full size they overlap on low buildings
+    if (i === climb.currentZoneIdx) return;
+    ctx.fillStyle = C.ink; ctx.fillRect(x - 6, snap(at(z.pos)) - 4, w + 12, 8); ctx.fillStyle = z.hit ? C.ok : '#9aa8c4'; ctx.fillRect(x - 4, snap(at(z.pos)) - 2, w + 8, 4);
+  });
+  const z = climb.zones[climb.currentZoneIdx];
+  if (z) { // same limits as the rule: progress within width of pos
+    const y0 = snap(Math.max(top, at(z.pos + z.width))), zh = snap(Math.min(top + h, at(z.pos - z.width))) - y0, inside = Math.abs(climb.progress - z.pos) < z.width;
+    ctx.fillStyle = C.ink; ctx.fillRect(x - 6, y0 - 2, w + 12, zh + 4); ctx.fillStyle = inside ? '#fff6c8' : C.warn; ctx.fillRect(x - 4, y0, w + 8, zh);
+    ctx.fillStyle = inside ? C.warn : '#d09a20'; for (let k = 0; k < zh; k += 16) ctx.fillRect(x, y0 + k, w, Math.min(6, zh - k));
+  }
+  const y = at(climb.progress);
+  drawTechSprite(ctx, CW / 2, y + 22, 'back', FX.reduced ? 0 : Math.floor(climb.progress / 2) % 4, false, helmetIdx(), true);
+  for (const d of [-1, 1]) { ctx.fillStyle = C.ink; ctx.fillRect(CW / 2 + d * 84 - 14, snap(y) - 5, 28, 10); ctx.fillStyle = '#ffffff'; ctx.fillRect(CW / 2 + d * 84 - 12, snap(y) - 3, 24, 6); } // exact height
 }
 
 // ── MODULE 9B: NEGOTIATION MINI-GAME ──
@@ -1011,118 +965,35 @@ function updateNegotiation() {
 }
 
 function drawNegotiationUI(ctx) {
-  if (G.state !== STATES.NEGOTIATING) return;
-
-  ctx.fillStyle = 'rgba(0,0,0,0.75)';
-  ctx.fillRect(0, 0, CW, CH);
-
-  const bx = CW/2 - 200, by = CH/2 - 120, bw = 400, bh = 240;
-  ctx.fillStyle = 'rgba(13,71,161,0.95)';
-  ctx.strokeStyle = '#00BCD4';
-  ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.roundRect(bx, by, bw, bh, 12); ctx.fill(); ctx.stroke();
-
-  ctx.textAlign = 'center';
-  ctx.fillStyle = '#FFD600';
-  ctx.font = 'bold 20px Nunito, sans-serif';
-  const titles = ['NEGOTIATE CLIENT', 'NEGOCIAR CLIENTE', 'NEGOCIAR CLIENTE'];
-  ctx.fillText(titles[G.lang], CW/2, by + 35);
-
-  // Competitor label
-  ctx.fillStyle = '#FF9800';
-  ctx.font = '13px Nunito, sans-serif';
-  const compName = T(negotiate.point.takenByCompetitor);
-  const msgs = [
-    `${compName} took this client. Win them back!`,
-    `${compName} tomó este cliente. ¡Recupéralo!`,
-    `${compName} tomou este cliente. Recupere-o!`,
-  ];
-  ctx.fillText(msgs[G.lang], CW/2, by + 58);
+  dim(ctx);
+  const w = 600, x = (CW - w) / 2, y = 156, h = 330, rival = negotiate.point.takenByCompetitor;
+  panel(ctx, x, y, w, h, ['NEGOTIATE CLIENT', 'NEGOCIAR CLIENTE', 'NEGOCIAR CLIENTE'][G.lang]);
+  // The two sides of the table
+  if (rival) ctx.drawImage(vanSprite(rival, true, true), x + 20, y + 58);
+  drawTechSprite(ctx, x + w - 52, y + 114, 'front', 0, true, helmetIdx(), true);
 
   if (negotiate.phase === 'bidding') {
-    // Horizontal bar
-    const barX = bx + 40, barY = by + 90, barW = bw - 80, barH = 30;
-    ctx.fillStyle = '#263238';
-    ctx.fillRect(barX, barY, barW, barH);
-
-    // Sweet spot (green zone)
-    const ssX = barX + (negotiate.sweetSpot - negotiate.sweetWidth/2) / 100 * barW;
-    const ssW = negotiate.sweetWidth / 100 * barW;
-    ctx.fillStyle = 'rgba(0,230,118,0.4)';
-    ctx.fillRect(ssX, barY, ssW, barH);
-    ctx.strokeStyle = '#00E676';
-    ctx.lineWidth = 2;
-    ctx.strokeRect(ssX, barY, ssW, barH);
-
-    // Labels
-    ctx.font = 'bold 12px Nunito, sans-serif';
-    ctx.fillStyle = '#FFF';
-    ctx.textAlign = 'left';
-    ctx.fillText(T('low'), barX, barY - 4);
-    ctx.fillStyle = '#00E676';
-    ctx.textAlign = 'center';
-    ctx.fillText(T('deal'), ssX + ssW/2, barY - 4);
-    ctx.fillStyle = '#FFF';
-    ctx.textAlign = 'right';
-    ctx.fillText(T('high'), barX + barW, barY - 4);
-
-    // Moving cursor
-    const curX = barX + (negotiate.cursor / 100) * barW;
-    ctx.fillStyle = '#FFD600';
-    ctx.beginPath();
-    ctx.moveTo(curX - 6, barY + barH + 4);
-    ctx.lineTo(curX + 6, barY + barH + 4);
-    ctx.lineTo(curX, barY + barH - 2);
-    ctx.closePath();
-    ctx.fill();
-    ctx.fillRect(curX - 2, barY, 4, barH);
-
-    // Attempts left
-    ctx.textAlign = 'center';
-    ctx.fillStyle = '#FFF';
-    ctx.font = 'bold 14px Nunito, sans-serif';
-    const attemptLabels = ['Attempts left:', 'Intentos:', 'Tentativas:'];
-    ctx.fillText(`${attemptLabels[G.lang]} ${negotiate.maxAttempts - negotiate.attempts}`, CW/2, by + 155);
-
-    // Offer label
-    ctx.fillStyle = '#00BCD4';
-    ctx.font = '13px Nunito, sans-serif';
-    const offerLabels = ['Press SPACE to make your offer!', '¡Presiona ESPACIO para hacer tu oferta!', 'Pressione ESPAÇO para fazer sua oferta!'];
-    ctx.fillText(offerLabels[G.lang], CW/2, by + 180);
-
-    // Hint: what you're offering
-    const offer = Math.round(negotiate.cursor);
-    const offerTexts = [`Speed: ${offer} Mbps / Price: $${(50 - offer * 0.3).toFixed(0)}/mo`, `Velocidad: ${offer} Mbps / Precio: $${(50 - offer * 0.3).toFixed(0)}/mes`, `Velocidade: ${offer} Mbps / Preço: R$${(50 - offer * 0.3).toFixed(0)}/mês`];
-    ctx.fillStyle = '#90A4AE';
-    ctx.font = '11px Space Mono, monospace';
-    ctx.fillText(offerTexts[G.lang], CW/2, by + 200);
+    const msg = [n => `${n} took this client. Win them back!`, n => `${n} tomó este cliente. ¡Recupéralo!`, n => `${n} tomou este cliente. Recupere-o!`][G.lang](T(rival));
+    wrap(msg, w - 220).forEach((l, i) => say(ctx, l, CW / 2, y + 76 + i * 24, { a: 'center', c: C.orange }));
+    const bx = x + 40, by = y + 158, bw = w - 80, bh = 34, sx = snap(bx + (negotiate.sweetSpot - negotiate.sweetWidth / 2) / 100 * bw), sw = snap(negotiate.sweetWidth / 100 * bw), cx = snap(bx + negotiate.cursor / 100 * bw);
+    ctx.fillStyle = '#7ca4dc'; ctx.fillRect(bx - 4, by - 4, bw + 8, bh + 8); ctx.fillStyle = C.ink; ctx.fillRect(bx - 2, by - 2, bw + 4, bh + 4);
+    ctx.fillStyle = '#22346c'; for (let i = 0; i < bw; i += 26) ctx.fillRect(bx + i, by, 24, bh);
+    ctx.fillStyle = C.ok; ctx.fillRect(sx, by, sw, bh); ctx.fillStyle = '#00a854'; ctx.fillRect(sx + 4, by + 4, sw - 8, bh - 8);
+    say(ctx, T('low'), bx, by - 14); say(ctx, T('high'), bx + bw, by - 14, { a: 'right' });
+    const dw = textWidth(T('deal'), { b: 1 }) / 2, lo = bx + textWidth(T('low')) + dw + 12, hi = bx + bw - textWidth(T('high')) - dw - 12;
+    say(ctx, T('deal'), Math.max(lo, Math.min(hi, sx + sw / 2)), by - 14, { a: 'center', b: 1, c: C.ok });
+    ctx.fillStyle = C.ink; ctx.fillRect(cx - 5, by - 6, 10, bh + 12); ctx.fillStyle = C.warn; ctx.fillRect(cx - 3, by - 4, 6, bh + 8);
+    say(ctx, `${['Attempts left:', 'Intentos:', 'Tentativas:'][G.lang]} ${negotiate.maxAttempts - negotiate.attempts}`, CW / 2, by + 66, { a: 'center', b: 1 });
+    const offer = Math.round(negotiate.cursor), price = (50 - offer * 0.3).toFixed(0);
+    say(ctx, [`Speed: ${offer} Mbps / Price: $${price}/mo`, `Velocidad: ${offer} Mbps / Precio: $${price}/mes`, `Velocidade: ${offer} Mbps / Preço: R$${price}/mês`][G.lang], CW / 2, by + 92, { a: 'center', c: C.soft });
+    say(ctx, ['Press SPACE to make your offer!', '¡Presiona ESPACIO para hacer tu oferta!', 'Pressione ESPAÇO para fazer sua oferta!'][G.lang], CW / 2, by + 122, { a: 'center', c: C.cyan });
   } else {
-    // Result
-    ctx.font = 'bold 28px Nunito, sans-serif';
-    if (negotiate.won) {
-      ctx.fillStyle = '#00E676';
-      const wins = ['CLIENT WON BACK!', '¡CLIENTE RECUPERADO!', 'CLIENTE RECUPERADO!'];
-      ctx.fillText(wins[G.lang], CW/2, by + 120);
-      ctx.font = '14px Nunito, sans-serif';
-      ctx.fillStyle = '#FFF';
-      const cont = ['Proceeding to install...', 'Procediendo a instalar...', 'Prosseguindo para instalar...'];
-      ctx.fillText(cont[G.lang], CW/2, by + 155);
-    } else {
-      ctx.fillStyle = '#FF1744';
-      const loses = ['CLIENT LOST', 'CLIENTE PERDIDO', 'CLIENTE PERDIDO'];
-      ctx.fillText(loses[G.lang], CW/2, by + 120);
-      ctx.font = '14px Nunito, sans-serif';
-      ctx.fillStyle = '#FF9800';
-      const retry = ['You can try again later', 'Puedes intentar de nuevo', 'Você pode tentar novamente'];
-      ctx.fillText(retry[G.lang], CW/2, by + 155);
-    }
+    const won = negotiate.won;
+    const lines = wrap((won ? ['CLIENT WON BACK!', '¡CLIENTE RECUPERADO!', 'CLIENTE RECUPERADO!'] : ['CLIENT LOST', 'CLIENTE PERDIDO', 'CLIENTE PERDIDO'])[G.lang], 220);
+    lines.forEach((l, i) => say(ctx, l, CW / 2, y + 176 + (i - lines.length + 1) * 40, { a: 'center', s: 2, c: won ? C.ok : C.bad }));
+    say(ctx, (won ? ['Proceeding to install...', 'Procediendo a instalar...', 'Prosseguindo para instalar...'] : ['You can try again later', 'Puedes intentar de nuevo', 'Você pode tentar novamente'])[G.lang], CW / 2, y + 224, { a: 'center', c: won ? C.cream : C.orange });
   }
-
-  // ESC to cancel
-  ctx.fillStyle = '#B0BEC5';
-  ctx.font = '12px Nunito, sans-serif';
-  ctx.textAlign = 'center';
-  ctx.fillText(T('back'), CW/2, by + bh - 10);
+  say(ctx, T('back'), CW / 2, y + h - 18, { a: 'center', c: C.soft });
 }
 
 // ── MODULE 10: OBSTACLES ──
@@ -1256,7 +1127,7 @@ function drawCompetitors(ctx) {
   G.competitors.forEach(comp => {
     if (!comp.active) return;
     const pos = isoToScreen(comp.x, comp.y), to = isoToScreen(comp.targetPt.x, comp.targetPt.y), right = to.sx >= pos.sx, down = to.sy >= pos.sy;
-    ctx.drawImage(baked(`van${comp.type}${right}${down}`, () => bakeVan(comp.type, right, down)), snap(pos.sx) - 36, snap(pos.sy + TILE_H / 2) - 46);
+    ctx.drawImage(vanSprite(comp.type, right, down), snap(pos.sx) - 36, snap(pos.sy + TILE_H / 2) - 46);
     const label = comp.type === 'CABLE_VAN' ? T('vanCable') : comp.type === 'FIBER_CREW' ? T('vanFiber') : T('vanJammer');
     ctx.font = 'bold 10px Nunito, sans-serif'; ctx.textAlign = 'center';
     const w = ctx.measureText(label).width + 8;
@@ -1268,6 +1139,7 @@ function drawCompetitors(ctx) {
     }
   });
 }
+const vanSprite = (type, right, down) => baked(`van${type}${right}${down}`, () => bakeVan(type, right, down));
 function bakeVan(type, right, down) { // every vehicle on the map is a rival: no decorative traffic
   const p = new Px(38, 36), R = PAL[type === 'CABLE_VAN' ? 'sky' : type === 'FIBER_CREW' ? 'gold' : 'red'], u = right === down; // travels along u (down-right / up-left) or v
   const a = u ? 9 : 5, b = u ? 5 : 9, front = down, x = 19 + (b - a), y = 12;
@@ -1327,32 +1199,32 @@ function drawParticles(ctx) {
     ctx.fillStyle = p.life > 0.55 ? '#fff' : p.color; ctx.fillRect(x, y, s, s);
   }
   ctx.globalAlpha = 1;
+}
 
-  G.notifications.forEach(n => {
-    ctx.globalAlpha = Math.min(1, n.life);
-    ctx.fillStyle = n.color;
-    ctx.font = 'bold 16px Nunito, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.strokeStyle = '#000';
-    ctx.lineWidth = 3;
-    ctx.strokeText(n.text, n.x, n.y);
-    ctx.fillText(n.text, n.x, n.y);
-  });
+function drawNotifications(ctx) {
+  for (const n of G.notifications) {
+    const half = textWidth(n.text, { b: 1 }) / 2 + 8;
+    ctx.globalAlpha = Math.min(1, n.life * 2);
+    say(ctx, n.text, Math.max(half, Math.min(CW - half, n.x)), n.y, { a: 'center', b: 1, o: 1, c: n.color });
+  }
   ctx.globalAlpha = 1;
 }
 
 // ── MODULE 12: SIGNAL ARCS ──
+// Dotted fibre-optic curve on ink, with white packets when t is given. (ax, ay) and (bx, by) are the ends, my the control height.
+function drawLink(ctx, ax, ay, bx, by, my, color, t) {
+  const mx = (ax + bx) / 2, n = Math.max(8, Math.hypot(bx - ax, by - ay) / 5 | 0);
+  const at = k => [snap((1 - k) * (1 - k) * ax + 2 * k * (1 - k) * mx + k * k * bx), snap((1 - k) * (1 - k) * ay + 2 * k * (1 - k) * my + k * k * by)];
+  ctx.fillStyle = 'rgba(20,18,31,0.55)'; for (let i = 0; i <= n; i++) if (i % 3) { const [x, y] = at(i / n); ctx.fillRect(x - 2, y - 2, 8, 8); } // ink first: the link reads over any roof
+  ctx.fillStyle = color; for (let i = 0; i <= n; i++) if (i % 3) { const [x, y] = at(i / n); ctx.fillRect(x, y, 4, 4); }
+  if (t !== null) { ctx.fillStyle = '#fff'; for (let i = 0; i < 3; i++) { const [x, y] = at((t * 0.5 + i / 3) % 1); ctx.fillRect(x - 2, y - 2, 8, 8); } } // packets on their way
+}
 function drawSignalArcs(ctx) {
   const t = FX.reduced ? 0 : performance.now() / 1000;
-  G.signalArcs.forEach(arc => {
-    const a = isoToScreen(arc.from.x, arc.from.y, arc.from.z), b = isoToScreen(arc.to.x, arc.to.y, arc.to.z);
-    const y0 = a.sy + 2, y1 = b.sy + TILE_H / 2 - 12, mx = (a.sx + b.sx) / 2, my = Math.min(y0, y1) - 30;
-    const at = k => [snap((1 - k) * (1 - k) * a.sx + 2 * k * (1 - k) * mx + k * k * b.sx), snap((1 - k) * (1 - k) * y0 + 2 * k * (1 - k) * my + k * k * y1)];
-    const color = arc.quality === 'excellent' ? '#00E676' : arc.quality === 'good' ? '#FFD600' : '#FF1744', n = Math.max(8, Math.hypot(b.sx - a.sx, b.sy - a.sy) / 5 | 0);
-    ctx.fillStyle = 'rgba(20,18,31,0.55)'; for (let i = 0; i <= n; i++) if (i % 3) { const [x, y] = at(i / n); ctx.fillRect(x - 2, y - 2, 8, 8); } // ink first: the link reads over any roof
-    ctx.fillStyle = color; for (let i = 0; i <= n; i++) if (i % 3) { const [x, y] = at(i / n); ctx.fillRect(x, y, 4, 4); }
-    ctx.fillStyle = '#fff'; for (let i = 0; i < 3; i++) { const [x, y] = at((t * 0.5 + i / 3) % 1); ctx.fillRect(x - 2, y - 2, 8, 8); } // packets on their way
-  });
+  for (const arc of G.signalArcs) {
+    const a = isoToScreen(arc.from.x, arc.from.y, arc.from.z), b = isoToScreen(arc.to.x, arc.to.y, arc.to.z), y0 = a.sy + 2, y1 = b.sy + TILE_H / 2 - 12;
+    drawLink(ctx, a.sx, y0, b.sx, y1, Math.min(y0, y1) - 30, arc.quality === 'excellent' ? '#00E676' : arc.quality === 'good' ? '#FFD600' : '#FF1744', t);
+  }
 }
 
 // ── MODULE 13: LEVEL MANAGEMENT ──
@@ -1486,7 +1358,7 @@ function loadGame() {
 // Per frame only finished canvases are copied. Nothing here calls Math.random: the simulation
 // must not change because something was drawn.
 // Closed scope: painting does millions of lookups, and globals are slow in some engines.
-const { FX, PAL, Px, INKPX, pack, rgb, snap, baked, drawSky, drawMap } = (() => {
+const { FX, PAL, RAMPS, Px, INKPX, pack, rgb, snap, fbm, baked, bakeBackdrop, pinSprite, drawSky, drawMap } = (() => {
 const calm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)');
 const FX = { choice: null, get reduced() { return this.choice ?? !!(calm && calm.matches); } }; // the menu choice wins over the system
 const { floor, round, imul, abs, max, min, sqrt, hypot } = Math; // local copies: these run millions of times per bake
@@ -1891,7 +1763,7 @@ function drawMap(ctx) {
   if (on) for (const tw of G.towers) { const q = isoToScreen(tw.x, tw.y, tw.height); ctx.drawImage(baked('beacon', bakeBeacon), snap(q.sx) - 22, snap(q.sy) + 16 - 24 - 22); }
   const f = FX.reduced ? 1 : floor(t / 140) % 6;
   for (const pt of G.installPoints) if (!pt.done) {
-    const q = isoToScreen(pt.x, pt.y, pt.floors), kind = pt.takenByCompetitor ? 'taken' : 'free', pin = baked('pin' + kind, () => bakePin(kind)), ring = baked('ring' + kind + f, () => bakeRing(kind, f));
+    const q = isoToScreen(pt.x, pt.y, pt.floors), kind = pt.takenByCompetitor ? 'taken' : 'free', pin = pinSprite(kind), ring = baked('ring' + kind + f, () => bakeRing(kind, f));
     ctx.drawImage(ring, snap(q.sx) - 40, snap(q.sy) - 4 - 40);
     ctx.drawImage(pin, snap(q.sx) - 20, snap(q.sy) - 24);
   }
@@ -1899,6 +1771,7 @@ function drawMap(ctx) {
 
 const GREEN = ['#00562c', '#00a854', '#00e676', '#8dffc4'].map(h => pack(rgb(h))), ALERT = ['#6a1408', '#d83a14', '#ff5722', '#ffb48a'].map(h => pack(rgb(h))), PURE = [pack([255, 255, 255])], INK1 = [INKPX];
 function bakeBeacon() { const p = new Px(22, 22); for (let y = -10; y < 11; y++) for (let x = -10; x < 11; x++) { const r = hypot(x, y); if (r < 10 && BAYER[(y + 12 & 3) * 4 + (x + 12 & 3)] + 0.5 > r / 9) p.put(11 + x, 11 + y, [pack(rgb('#ff1744'))], 0); } p.ball(11, 11, 2, [pack(rgb('#ff5a6a')), PURE[0]]); return p.canvas(); }
+const pinSprite = kind => baked('pin' + kind, () => bakePin(kind));
 function bakePin(kind) { // ball with a dark outline: reads on white roofs and on night streets alike
   const p = new Px(20, 26), R = kind === 'taken' ? ALERT : GREEN;
   p.ball(10, 9, 7, R, 0.25, 1); p.poly([[6, 15], [14, 15], [10, 22]], R, () => 0.4);
@@ -1908,532 +1781,364 @@ function bakePin(kind) { // ball with a dark outline: reads on white roofs and o
 }
 function bakeRing(kind, f) { const p = new Px(40, 40), r = 9 + f * 0.8, R = kind === 'taken' ? ALERT : GREEN; for (let y = -19; y < 20; y++) for (let x = -19; x < 20; x++) { const d = abs(hypot(x, y) - r); if (d < 0.8) p.put(20 + x, 20 + y, R, 0.75); else if (d < 1.8) p.put(20 + x, 20 + y, INK1, 0); } return p.canvas(); }
 
-return { FX, PAL, Px, INKPX, pack, rgb, snap, baked, drawSky, drawMap };
+return { FX, PAL, RAMPS, Px, INKPX, pack, rgb, snap, fbm, baked, bakeBackdrop, pinSprite, drawSky, drawMap };
 })();
 
-function drawMinimap() {
-  if (!currentMap) return;
-  const mc = document.getElementById('minimap').getContext('2d');
-  mc.clearRect(0, 0, 120, 120);
-  mc.fillStyle = 'rgba(0,0,0,0.3)';
-  mc.fillRect(0, 0, 120, 120);
+// ── MODULE 14C: INTERFACE KIT ──
+// Text, icons and panels on the same fat-pixel grid as the world, so no screen depends on installed fonts.
+const C = { ink: '#14121f', cream: '#fff3d2', soft: '#b8c8e4', cyan: '#5fe0e8', ok: '#00e676', warn: '#ffd24a', bad: '#ff8066', orange: '#ff9a3c' };
+const RAW = Object.fromEntries(Object.entries({ ...RAMPS, navy: '#0a0e22 #101836 #18244e #22346c #30498c #4a6cb4 #7ca4dc' }).map(([k, v]) => [k, v.split(' ').map(h => pack(rgb(h)))])); // ramps without a city tint
 
-  const scale = 110 / currentMap.size;
-  const ox = 5, oy = 5;
-
-  for (let x = 0; x < currentMap.size; x++) {
-    for (let y = 0; y < currentMap.size; y++) {
-      const tile = currentMap.map[x][y];
-      mc.fillStyle = tile.type === 'road' ? '#546E7A' : tile.type === 'building' ? '#90A4AE' : '#2E7D32';
-      mc.fillRect(ox + x * scale, oy + y * scale, scale - 0.5, scale - 0.5);
-      if (tile.type === 'tower') { // white triangle
-        mc.fillStyle = '#FFF';
-        mc.beginPath();
-        mc.moveTo(ox + (x + 0.5) * scale, oy + y * scale);
-        mc.lineTo(ox + (x + 1) * scale, oy + (y + 1) * scale - 1);
-        mc.lineTo(ox + x * scale, oy + (y + 1) * scale - 1);
-        mc.fill();
-      }
-    }
+// 5x7 font, ASCII 32-126, five columns per glyph (bit 0 = top row). Accents are drawn over the base letter.
+const FONT = '000000000000005F00000007000700147F147F14242A7F2A12231308646236495620500008070300001C2241000041221C002A1C7F1C2A08083E080800807030000808080808000060600020100804023E5149453E00427F400072494949462141494D331814127F1027454545393C4A49493141211109073649494936464949291E0000140000004034000000081422411414141414004122140802015906063E415D594E7C1211127C7F494949363E414141227F4141413E7F494949417F090909013E414151737F0808087F00417F41002040413F017F081422417F404040407F021C027F7F0408107F3E4141413E' +
+  '7F090909063E4151215E7F09192946264949493203017F01033F4040403F1F2040201F3F4038403F631408146303047804036159494D43007F4141410204081020004141417F04020102044040404040000307080020545478407F284444383844444428384444287F385454541800087E090218A4A4A47C7F0804047800447D40002040403D007F1028440000417F40007C047804787C080404783844444438FC4444443838444444FC7C08040408485454542404043F44243C4040207C1C2040201C3C4030403C44281028441CA0A0A07C4464544C44000836410000007F000000413608000201020402';
+const GLYPHS = { // the rest, and letters that need more than five columns, by rows
+  m: '.......|.......|######.|#..#..#|#..#..#|#..#..#|#..#..#', w: '.......|.......|#..#..#|#..#..#|#..#..#|#..#..#|.##.##.', M: '#.....#|##...##|#.#.#.#|#..#..#|#.....#|#.....#|#.....#', W: '#.....#|#.....#|#.....#|#..#..#|#.#.#.#|##...##|#.....#', N: '#....#|##...#|#.#..#|#..#.#|#...##|#....#|#....#',
+  '♥': '.#.#.|#####|#####|#####|.###.|..#..|.....', '★': '..#..|..#..|#####|.###.|.###.|.#.#.|#...#', '→': '.....|..#..|...#.|#####|...#.|..#..|.....', '←': '.....|..#..|.#...|#####|.#...|..#..|.....',
+  '↑': '..#..|.###.|#.#.#|..#..|..#..|..#..|..#..', '↓': '..#..|..#..|..#..|..#..|#.#.#|.###.|..#..', '▶': '#....|##...|###..|####.|###..|##...|#....', '—': '.....|.....|.....|#####|.....|.....|.....',
+  '©': '.####.|#....#|#.##.#|#.#..#|#.##.#|#....#|.####.', '°': '.#.|#.#|.#.|...|...|...|...', '¡': '.|.|#|.|#|#|#|#|#', '¿': '.....|.....|..#..|.....|..#..|.#...|#....|#...#|.###.', '·': '.|.|.|#|.|.|.',
+};
+const MARKS = { '\u0301': [[3, 0], [2, 1]], '\u0300': [[1, 0], [2, 1]], '\u0302': [[2, 0], [1, 1], [3, 1]], '\u0303': [[1, 0], [2, 0], [4, 0], [0, 1], [3, 1]], '\u0308': [[1, 1], [3, 1]], '\u0327': [[2, 8], [1, 9]] };
+const glyphs = {};
+function glyph(ch) { // { w, px: [x, y] on a 12-row cell whose baseline is row 9 }
+  if (glyphs[ch]) return glyphs[ch];
+  const [base, mark] = ch.normalize('NFD'), px = [];
+  if (GLYPHS[ch]) GLYPHS[ch].split('|').forEach((row, y) => [...row].forEach((v, x) => { if (v === '#') px.push([x, y + 3]); }));
+  else {
+    const i = (base.charCodeAt(0) - 32) * 10;
+    for (let x = 0; x < 5; x++) { const col = parseInt(FONT.slice(i + x * 2, i + x * 2 + 2) || '0', 16); for (let y = mark && base === 'i' ? 1 : 0; y < 8; y++) if (col >> y & 1) px.push([x, y + 3]); }
+    if (base === 'p' || base === 'q') px.push([base === 'p' ? 0 : 4, 11]);
+    const top = mark === '\u0327' ? 0 : base >= 'a' ? 2 : 0;
+    for (const [x, y] of MARKS[mark] || []) px.push([x, y + top]);
   }
-
-  // Install points
-  G.installPoints.forEach(pt => {
-    if (pt.takenByCompetitor && !pt.done) { // red X on black
-      const x = ox + pt.x * scale, y = oy + pt.y * scale;
-      mc.fillStyle = '#0D1117';
-      mc.fillRect(x - 0.5, y - 0.5, scale + 0.5, scale + 0.5);
-      mc.strokeStyle = '#FF1744';
-      mc.lineWidth = 2;
-      mc.beginPath();
-      mc.moveTo(x + 1, y + 1); mc.lineTo(x + scale - 1.5, y + scale - 1.5);
-      mc.moveTo(x + scale - 1.5, y + 1); mc.lineTo(x + 1, y + scale - 1.5);
-      mc.stroke();
-      return;
+  const x0 = base >= '0' && base <= '9' ? 0 : Math.min(...px.map(q => q[0])), x1 = base >= '0' && base <= '9' ? 4 : Math.max(...px.map(q => q[0])); // digits keep one width: counters do not jump
+  return glyphs[ch] = px.length ? { w: x1 - x0 + 1, px: px.map(([x, y]) => [x - x0, y]) } : { w: 3, px };
+}
+const bold = o => o.s > 1 || o.b ? 1 : 0;
+function textWidth(str, o = {}) { return ([...str].reduce((n, ch) => n + glyph(ch).w + 1 + bold(o), -1)) * (o.s || 1) * 2; }
+function bakeText(str, o) {
+  const s = o.s || 1, fat = bold(o); let w = textWidth(str, o) / s / 2, h = 12, m = new Uint8Array(w * h), x = 0;
+  for (const ch of str) { const g = glyph(ch); for (const [i, j] of g.px) for (let k = 0; k <= fat; k++) m[j * w + x + i + k] = 1; x += g.w + 1 + fat; }
+  for (let k = s; k > 1; k /= 2) { // Scale2x: big letters keep clean diagonals
+    const n = new Uint8Array(w * h * 4), at = (x, y) => x < 0 || y < 0 || x >= w || y >= h ? 0 : m[y * w + x];
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const v = at(x, y), A = at(x, y - 1), B = at(x + 1, y), L = at(x - 1, y), D = at(x, y + 1), i = y * 4 * w + x * 2;
+      n[i] = L === A && L !== D && A !== B ? A : v; n[i + 1] = A === B && A !== L && B !== D ? B : v;
+      n[i + 2 * w] = D === L && D !== B && L !== A ? L : v; n[i + 2 * w + 1] = B === D && B !== A && D !== L ? D : v;
     }
-    mc.fillStyle = pt.done ? '#37474F' : '#00E676';
-    mc.beginPath();
-    mc.arc(ox + pt.x * scale + scale/2, oy + pt.y * scale + scale/2, 3, 0, Math.PI * 2);
-    mc.fill();
-  });
+    m = n; w *= 2; h *= 2;
+  }
+  const deep = o.deep || 0, p = new Px(w + 2, h + 2 + deep), ramp = o.ramp && RAW[o.ramp], color = pack(rgb(o.c || C.cream)), side = [pack(rgb('#7a2a34'))];
+  for (let d = deep; d >= 0; d--) for (let y = 0; y < h; y++) for (let i = 0; i < w; i++) if (m[y * w + i]) { if (d) p.put(i + 1, y + 1 + d, side, 0); else if (ramp) p.put(i + 1, y + 1, ramp, 1.12 - y / h * 0.72); else p.d[(y + 1) * p.w + i + 1] = color; }
+  return (o.o ? p.outline(INKPX) : p).canvas();
+}
+const texts = new Map();
+// c: colour, s: size 1, 2 or 4, b: bold, a: alignment, o: ink outline (for text over the world). y is the baseline.
+function say(ctx, str, x, y, o = {}) {
+  const key = `${str}|${o.c}|${o.s}|${o.b}|${o.o}|${o.ramp}`, s = o.s || 1; let t = texts.get(key);
+  if (!t) { if (texts.size > 300) texts.delete(texts.keys().next().value); texts.set(key, t = bakeText(str, o)); }
+  const w = textWidth(str, o);
+  ctx.drawImage(t, snap(x - (o.a === 'center' ? w / 2 : o.a === 'right' ? w : 0)) - 2, snap(y) - 20 * s - 2);
+}
+function wrap(str, width) {
+  const lines = ['']; for (const word of str.split(' ')) { const i = lines.length - 1, next = lines[i] ? lines[i] + ' ' + word : word; if (textWidth(next) > width && lines[i]) lines.push(word); else lines[i] = next; }
+  return lines;
+}
+const blink = () => FX.reduced || Math.sin(performance.now() / 300) > -0.4 ? C.cream : '#8fa4cc';
 
-  // Tech position
-  mc.fillStyle = '#FF6D00';
-  mc.beginPath();
-  mc.arc(ox + tech.x * scale + scale/2, oy + tech.y * scale + scale/2, 3, 0, Math.PI * 2);
-  mc.fill();
+// 1994 dialog box: ink edge, metal bevel, dark face, dithered title bar
+function bakePanel(w, h, head) {
+  const p = new Px(w, h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const e = Math.min(x, y, w - 1 - x, h - 1 - y), lit = e === x || e === y;
+    if (e === 0) p.d[y * w + x] = INKPX; else if (e < 3) p.put(x, y, RAW.metal, lit ? (e === 1 ? 0.9 : 0.62) : (e === 1 ? 0.2 : 0.38)); else if (e === 3) p.d[y * w + x] = INKPX;
+    else if (y < head) p.put(x, y, RAW.navy, 0.62 - y / head * 0.16); else if (head && y === head) p.d[y * w + x] = INKPX; else p.d[y * w + x] = RAW.navy[1]; // flat: nothing competes with the text
+  }
+  return p.canvas();
+}
+function panel(ctx, x, y, w, h, title) {
+  ctx.drawImage(baked(`panel${w}x${h}${!!title}`, () => bakePanel(w / 2, h / 2, title ? 20 : 0)), x, y);
+  if (title) say(ctx, title, x + w / 2, y + 30, { a: 'center', b: textWidth(title, { b: 1 }) < w - 32, o: 1 });
+}
+function dim(ctx) { ctx.fillStyle = 'rgba(10,14,34,0.62)'; ctx.fillRect(0, 0, CW, CH); }
 
-  // Competitors: yellow square with black edge
-  G.competitors.forEach(c => {
-    if (!c.active) return;
-    mc.fillStyle = '#0D1117';
-    mc.fillRect(ox + c.x * scale, oy + c.y * scale, 7, 7);
-    mc.fillStyle = '#FFD600';
-    mc.fillRect(ox + c.x * scale + 1, oy + c.y * scale + 1, 5, 5);
+const ICONS = {
+  heart: '.rr...rr.|rwrr.rrrr|rwrrrrrrr|rrrrrrrrr|.rrrrrrr.|..rrrrr..|...rrr...|....r....', heartEmpty: '.mm...mm.|m..m.m..m|m...m...m|m.......m|.m.....m.|..m...m..|...m.m...|....m....',
+  clock: '..mmmmm..|.mwwkwwm.|mwwwkwwwm|mwwwkwwwm|mwwwkkkwm|mwwwwwwwm|mwwwwwwwm|.mwwwwwm.|..mmmmm..', bars: '........ggg|........ggg|....ggg.ggg|....ggg.ggg|ggg.ggg.ggg|ggg.ggg.ggg',
+  rain: '...mmmm...|.mmwwwwmm.|mwwwwwwwwm|.mmmmmmmm.|..b..b..b.|.b..b..b..|..b..b..b.|.b..b..b..', wind: '.....ww...|.......w..|wwwwwwww..|..........|wwwwwwwwww|..........|wwwwww....|......w...|....ww....',
+  lightning: '....yyyy|...yyyy.|..yyyy..|.yyyyyyy|....yyy.|...yyy..|..yyy...|.yy.....|.y......', heat: '..mmm..|..mwm..|..mrm..|..mrm..|..mrm..|.mrrrm.|.mrrrm.|..mmm..',
+  star: '....y....|....y....|...yyy...|yyyyyyyyy|.yyyyyyy.|..yyyyy..|..yyyyy..|.yyy.yyy.|.y.....y.', starEmpty: '....m....|....m....|...m.m...|mmmm.mmmm|.m.....m.|..m...m..|..m.m.m..|.mmm.mmm.|.m.....m.',
+  lock: '..www..|.w...w.|.w...w.|yyyyyyy|yyykyyy|yyykyyy|yyyyyyy', dish: 'mm........|mwm....y..|mwwm..y...|mwwwmy....|.mwwwm....|..mwwwmm..|...mmwwwm.|....mmmm..|....mm....|...mmmm...',
+  ladder: 'w.....w|wwwwwww|w.....w|w.....w|wwwwwww|w.....w|w.....w|wwwwwww|w.....w', pause: 'www.www|www.www|www.www|www.www|www.www|www.www|www.www', help: '.cccc.|cc..cc|....cc|...cc.|..cc..|......|..cc..|..cc..',
+  van: 'rrrrrrrr...|rrrrrrrrbb.|wwwwwwwwbbb|rrrrrrrrrrr|rrrrrrrrrry|.kkk...kkk.|..k.....k..', turn: '..cccc....|.c....c.c.|c......cc.|c.....ccc.|c.........|c......c..|.c....c...|..cccc....', helmet: '....hhhhh....|...hHHhhhd...|..hHHhhhhhd..|..hHhhhhhhd..|.hHhhhhhhhhd.|.hhhhhhhhhhd.|ddddddddddddd', cursor: 'c....|ccc..|ccccc|ccc..|c....',
+};
+const ICON_PAL = { k: C.ink, w: '#fff8e8', r: '#ff4a5a', m: '#9aa8c4', g: C.ok, b: '#6ab4ff', y: C.warn, c: C.cyan };
+function icon(ctx, name, cx, cy, helmet = 0) { // centred
+  const c = baked(`icon${name}${helmet}`, () => {
+    const rows = ICONS[name].split('|'), p = new Px(rows[0].length + 2, rows.length + 2), pal = { ...ICON_PAL, H: HELMETS[helmet][0], h: HELMETS[helmet][1], d: HELMETS[helmet][2] };
+    rows.forEach((row, y) => [...row].forEach((ch, x) => { if (ch !== '.') p.d[(y + 1) * p.w + x + 1] = pack(rgb(pal[ch])); }));
+    return p.outline(INKPX).canvas();
   });
+  ctx.drawImage(c, snap(cx - c.width / 2), snap(cy - c.height / 2));
+}
+function pxLine(ctx, x0, y0, x1, y1, w, color) { ctx.fillStyle = color; const n = Math.max(1, Math.hypot(x1 - x0, y1 - y0) / 2 | 0); for (let i = 0; i <= n; i++) ctx.fillRect(snap(x0 + (x1 - x0) * i / n - w / 2), snap(y0 + (y1 - y0) * i / n - w / 2), w, w); }
+function stars(ctx, n, cx, cy) { for (let i = 0; i < 3; i++) icon(ctx, i < n ? 'star' : 'starEmpty', cx + (i - 1) * 26, cy); }
+const helmetIdx = () => G.careerLevel <= 10 ? 0 : G.careerLevel <= 20 ? 1 : G.careerLevel <= 25 ? 2 : 3;
+
+// The Monterrey district behind the menus: the game's own renderer, borrowed for one frame
+let titleMap = null;
+function drawDiorama(ctx) {
+  const keep = { ...G }, map = currentMap;
+  currentMap = titleMap ??= generateMap(0, 2);
+  Object.assign(G, { cityIdx: 0, levelInCity: 2, rotation: 0, weather: null, camera: { x: 196, y: 96 }, installPoints: [], towers: titleMap.towers,
+    signalArcs: titleMap.installPts.map(p => ({ from: { x: p.x, y: p.y, z: p.floors }, to: { x: p.tower.x, y: p.tower.y, z: p.tower.height }, quality: 'excellent' })) });
+  drawSky(ctx, 0); drawMap(ctx); drawSignalArcs(ctx);
+  const top = titleMap.installPts[3], q = isoToScreen(top.x, top.y, top.floors);
+  drawTechSprite(ctx, q.sx, q.sy + TILE_H / 2 + 4, 'front', 0, true, helmetIdx());
+  Object.assign(G, keep); currentMap = map;
 }
 
 // ── MODULE 16: HUD ──
-// Rebuilding the HUD every frame replaced the language button mid-click
-function setHTML(el, html) {
-  if (el.lastHTML !== html) { el.lastHTML = html; el.innerHTML = html; }
+const langButton = document.getElementById('langButton'); // invisible button over the painted [ES] plate
+function drawHUD(ctx) {
+  const on = ACTIVE_STATES.includes(G.state);
+  langButton.style.display = on ? 'block' : 'none';
+  if (!on) return;
+  ctx.drawImage(baked('bar', () => bakePanel(CW / 2, 20, 0)), 0, 0); ctx.drawImage(baked('bar', () => null), 0, CH - 40);
+  const low = G.timer < 20, blinkOff = !FX.reduced && G.timer < 10 && Math.sin(performance.now() / 200) > 0;
+  icon(ctx, 'helmet', 32, 20, helmetIdx()); say(ctx, getCareerTitle(), 54, 27);
+  // Centre block, laid out from its real width: names differ a lot between cities and languages
+  const city = CITY_DATA[G.cityIdx].name[G.lang], lv = `Lv.${G.level}`, time = `${Math.floor(G.timer / 60)}:${('0' + Math.floor(G.timer % 60)).slice(-2)}`, done = `${G.installed}/${G.required}`;
+  let x = CW / 2 - (textWidth(city, { b: 1 }) + textWidth(lv) + textWidth(time, { b: 1 }) + textWidth(done, { b: 1 }) + 136) / 2;
+  say(ctx, city, x, 27, { b: 1 }); x += textWidth(city, { b: 1 }) + 20;
+  say(ctx, lv, x, 27, { c: C.soft }); x += textWidth(lv) + 36;
+  icon(ctx, 'clock', x, 20); x += 18; say(ctx, time, x, 27, { b: 1, c: blinkOff ? '#a88a3a' : low ? C.warn : C.cream }); x += textWidth(time, { b: 1 }) + 38;
+  icon(ctx, 'bars', x, 20); say(ctx, done, x + 20, 27, { b: 1 });
+  if (G.weather) icon(ctx, G.weather, CW - 96, 20);
+  icon(ctx, 'turn', CW - 54, 20); say(ctx, 'NESW'[G.rotation], CW - 34, 27, { b: 1 });
+  for (let i = 0; i < 3; i++) icon(ctx, i < G.lives ? 'heart' : 'heartEmpty', 28 + i * 26, CH - 20);
+  say(ctx, `${T('score')}: ${G.score.toLocaleString()}`, 106, CH - 13, { b: 1 });
+  say(ctx, `★ HI: ${G.hiScore.toLocaleString()}`, CW - 76, CH - 13, { a: 'right', c: C.warn });
+  ctx.fillStyle = C.cyan; ctx.fillRect(CW - 60, CH - 32, 44, 24); say(ctx, ['EN', 'ES', 'PT'][G.lang], CW - 38, CH - 13, { a: 'center', b: 1, c: C.ink });
+  drawMinimap(ctx);
 }
 
-function updateHUD() {
-  const hudLeft = document.getElementById('hudLeft');
-  const hudCenter = document.getElementById('hudCenter');
-  const hudRight = document.getElementById('hudRight');
-  const hudBL = document.getElementById('hudBL');
-  const hudBR = document.getElementById('hudBR');
-
-  if (G.state === STATES.PLAYING || G.state === STATES.ALIGNING || G.state === STATES.CLIMBING || G.state === STATES.NEGOTIATING) {
-    document.getElementById('hud').style.display = 'block';
-    const city = CITY_DATA[G.cityIdx];
-    const timerColor = G.timer < 20 ? '#FFD600' : '#FFF';
-    const timerBlink = G.timer < 10 && Math.sin(performance.now()/200) > 0 ? 'opacity:0.5' : '';
-
-    setHTML(hudLeft, `<span>🔧 ${getCareerTitle()}</span>`);
-    setHTML(hudCenter, `<span>${city.name[G.lang]}</span> <span>Lv.${G.level}</span> <span style="color:${timerColor};${timerBlink}">⏱ ${Math.floor(G.timer/60)}:${('0'+Math.floor(G.timer%60)).slice(-2)}</span> <span>📶 ${G.installed}/${G.required}</span>`);
-    const rotLabel = ['N','E','S','W'][G.rotation];
-    const weatherIcon = G.weather ? `<span>${G.weather === 'rain' ? '🌧' : G.weather === 'wind' ? '💨' : G.weather === 'lightning' ? '⚡' : '🌡️'}</span> ` : '';
-    setHTML(hudRight, `${weatherIcon}<span>🔄${rotLabel}</span>`);
-
-    let hearts = '';
-    for (let i = 0; i < 3; i++) hearts += i < G.lives ? '♥' : '♡';
-    setHTML(hudBL, `<span style="font-size:18px">${hearts}</span> <span>${T('score')}: ${G.score.toLocaleString()}</span>`);
-    setHTML(hudBR, `<span>★ HI: ${G.hiScore.toLocaleString()}</span> <span style="cursor:pointer;pointer-events:auto" onclick="toggleLang()">[${['EN','ES','PT'][G.lang]}]</span>`);
-  } else {
-    document.getElementById('hud').style.display = 'none';
+const MINI = { x: CW - 134, y: CH - 172, w: 124, h: 124 };
+function drawMinimap(ctx) {
+  const n = currentMap.size, k = Math.floor(52 / n), o = Math.floor((62 - n * k) / 2); // fat pixels per tile, margin
+  ctx.drawImage(baked(`map-mini${G.cityIdx}:${G.levelInCity}`, () => {
+    const p = new Px(62, 62); p.rect(4, 4, 54, 54, RAW.navy, 0);
+    for (let x = 0; x < n; x++) for (let y = 0; y < n; y++) {
+      const t = currentMap.map[x][y].type; p.rect(o + x * k, o + y * k, t === 'road' ? k : k - 1, t === 'road' ? k : k - 1, t === 'road' ? RAW.asphalt : t === 'building' ? RAW.stone : RAW.lush, t === 'road' ? 0.34 : t === 'building' ? 0.7 : 0.36);
+      if (t === 'tower') for (let j = 0; j < k; j++) p.rect(o + x * k + (k - j >> 1), o + y * k + j, j | 1, 1, RAW.white, 1); // white triangle
+    }
+    const c = p.canvas(), g = c.getContext('2d'), f = bakePanel(62, 62, 0), out = document.createElement('canvas'); out.width = out.height = 124;
+    const z = out.getContext('2d'); z.drawImage(f, 0, 0); z.drawImage(c, 8, 8, 108, 108, 8, 8, 108, 108); return out;
+  }), MINI.x, MINI.y);
+  const at = q => [snap(MINI.x + (o + q.x * k) * 2), snap(MINI.y + (o + q.y * k) * 2)], dot = (q, s, c) => { const [x, y] = at(q), d = snap(k - s / 2); ctx.fillStyle = C.ink; ctx.fillRect(x + d - 2, y + d - 2, s + 4, s + 4); ctx.fillStyle = c; ctx.fillRect(x + d, y + d, s, s); };
+  for (const pt of G.installPoints) {
+    if (pt.takenByCompetitor && !pt.done) { dot(pt, 6, C.ink); const [x, y] = at(pt); pxLine(ctx, x + 2, y + 2, x + k * 2 - 2, y + k * 2 - 2, 2, '#ff5a4a'); pxLine(ctx, x + k * 2 - 2, y + 2, x + 2, y + k * 2 - 2, 2, '#ff5a4a'); } // red X
+    else dot(pt, 6, pt.done ? '#5a6480' : C.ok);
   }
+  for (const c of G.competitors) if (c.active) dot(c, 4, C.warn);
+  dot(tech, 6, C.orange); dot(tech, 2, '#ffffff');
 }
 
 function toggleLang() {
   G.lang = (G.lang + 1) % 3;
   saveGame();
 }
-window.toggleLang = toggleLang;
+langButton.onclick = toggleLang;
 
 // ── MODULE 17: TITLE SCREEN ──
 function drawTitleScreen(ctx) {
-  // Background gradient
-  const grad = ctx.createLinearGradient(0, 0, 0, CH);
-  grad.addColorStop(0, '#0D47A1');
-  grad.addColorStop(0.5, '#1A237E');
-  grad.addColorStop(1, '#0D1117');
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, CW, CH);
+  drawDiorama(ctx);
+  // Logo
+  const logo = { s: 4, ramp: 'gold', o: 1, deep: 4 }, two = { s: 4, ramp: 'red', o: 1, deep: 4 };
+  say(ctx, 'WISP RUNNER', 40, 116, logo);
+  say(ctx, '2', 40 + textWidth('WISP RUNNER', logo) + 34, 116, two);
+  say(ctx, T('subtitle'), 42, 156, { b: 1, o: 1 });
 
-  // Animated skyline
-  const t = performance.now() / 1000;
-  for (let i = 0; i < 15; i++) {
-    const bx = i * 70 - 20;
-    const bh = 60 + Math.sin(i * 1.3) * 40;
-    ctx.fillStyle = shadeColor('#1A237E', -10 + i % 3 * 5);
-    ctx.fillRect(bx, CH - bh - 40, 55, bh);
-    // Windows
-    ctx.fillStyle = 'rgba(255,255,200,0.3)';
-    for (let wy = CH - bh - 30; wy < CH - 50; wy += 15) {
-      for (let wx = bx + 8; wx < bx + 50; wx += 12) {
-        if (Math.random() > 0.3) ctx.fillRect(wx, wy, 5, 8);
-      }
-    }
-  }
-  // Ground
-  ctx.fillStyle = '#263238';
-  ctx.fillRect(0, CH - 40, CW, 40);
-
-  // Tower silhouette
-  const twX = CW / 2 + 200;
-  ctx.strokeStyle = 'rgba(255,255,255,0.3)';
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.moveTo(twX - 15, CH - 40);
-  ctx.lineTo(twX - 5, CH - 180);
-  ctx.moveTo(twX + 15, CH - 40);
-  ctx.lineTo(twX + 5, CH - 180);
-  ctx.stroke();
-  // Blinking red light
-  if (Math.sin(t * 3) > 0) {
-    ctx.fillStyle = '#FF1744';
-    ctx.beginPath();
-    ctx.arc(twX, CH - 185, 4, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = 'rgba(255,23,68,0.2)';
-    ctx.beginPath();
-    ctx.arc(twX, CH - 185, 12, 0, Math.PI * 2);
-    ctx.fill();
-  }
-
-  // Signal waves from tower
-  for (let w = 0; w < 4; w++) {
-    const r = ((t * 0.5 + w * 0.25) % 1) * 80;
-    ctx.strokeStyle = `rgba(0,188,212,${1 - r/80})`;
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.arc(twX, CH - 185, r, -Math.PI * 0.8, -Math.PI * 0.2);
-    ctx.stroke();
-  }
-
-  // Walking technician
-  const techX = ((t * 40) % (CW + 100)) - 50;
-  const techBounce = Math.sin(t * 10) * 2;
-  ctx.fillStyle = '#1565C0';
-  ctx.fillRect(techX - 4, CH - 52 + techBounce, 8, 10);
-  ctx.fillStyle = '#FF6D00';
-  ctx.beginPath();
-  ctx.arc(techX, CH - 58 + techBounce, 5, Math.PI, 0);
-  ctx.fill();
-  ctx.fillRect(techX - 6, CH - 58 + techBounce, 12, 2);
-  ctx.fillStyle = '#FFCC80';
-  ctx.beginPath();
-  ctx.arc(techX, CH - 56 + techBounce, 4, 0, Math.PI * 2);
-  ctx.fill();
-
-  // Title
-  ctx.textAlign = 'center';
-  ctx.fillStyle = '#FFF';
-  ctx.font = 'bold 52px Nunito, sans-serif';
-  // Glow
-  ctx.shadowColor = '#00BCD4';
-  ctx.shadowBlur = 20;
-  ctx.fillText('WISP RUNNER', CW/2, 140);
-  ctx.shadowBlur = 0;
-
-  // Antenna icon in title
-  ctx.fillStyle = '#00BCD4';
-  ctx.font = '36px sans-serif';
-  ctx.fillText('📡', CW/2 - 220, 140);
-  ctx.fillText('🗼', CW/2 + 220, 140);
-
-  // Subtitle
-  ctx.fillStyle = '#00BCD4';
-  ctx.font = 'bold 16px Nunito, sans-serif';
-  ctx.fillText(T('subtitle'), CW/2, 175);
-
-  // Menu options
-  titleItems().forEach((key, i) => {
-    const item = T(key);
-    const y = 246 + i * 43;
-    const selected = G.titleSelection === i;
-    if (selected) {
-      ctx.fillStyle = 'rgba(0,188,212,0.15)';
-      ctx.beginPath();
-      ctx.roundRect(CW/2 - 170, y - 20, 340, 40, 8);
-      ctx.fill();
-      ctx.strokeStyle = '#00BCD4';
-      ctx.lineWidth = 2;
-      ctx.stroke();
-    }
-    ctx.fillStyle = selected ? '#00BCD4' : '#B0BEC5';
-    ctx.font = `bold ${selected ? 22 : 18}px Nunito, sans-serif`;
-    ctx.fillText((selected ? '▶  ' : '    ') + item, CW/2, y + 6);
+  // Menu
+  const items = titleItems(), x = 40, y = 186, w = 372;
+  panel(ctx, x, y, w, items.length * 38 + 92);
+  items.forEach((key, i) => {
+    const row = y + 14 + i * 38, on = G.titleSelection === i;
+    if (on) { ctx.fillStyle = '#30498c'; ctx.fillRect(x + 12, row, w - 24, 34); ctx.fillStyle = C.cyan; ctx.fillRect(x + 12, row, w - 24, 2); ctx.fillRect(x + 12, row + 32, w - 24, 2); icon(ctx, 'cursor', x + 32, row + 17); }
+    say(ctx, T(key), x + 52, row + 24, { b: 1, c: on ? '#ffffff' : C.soft });
   });
-
-  // Language selector
-  const langs = ['🇺🇸 EN', '🇲🇽 ES', '🇧🇷 PT'];
-  ctx.font = '14px Nunito, sans-serif';
-  langs.forEach((l, i) => {
-    ctx.fillStyle = G.lang === i ? '#00BCD4' : '#B0BEC5';
-    ctx.fillText(l, CW/2 - 60 + i * 60, CH - 23);
+  const ly = y + items.length * 38 + 42;
+  ctx.fillStyle = '#4a6cb4'; ctx.fillRect(x + 12, ly - 24, w - 24, 2);
+  say(ctx, '←', x + 24, ly, { c: C.cyan }); say(ctx, '→', x + 214, ly, { c: C.cyan });
+  ['EN', 'ES', 'PT'].forEach((l, i) => {
+    const lx = x + 72 + i * 52;
+    if (G.lang === i) { ctx.fillStyle = C.cyan; ctx.fillRect(lx - 20, ly - 20, 40, 26); }
+    say(ctx, l, lx, ly, { a: 'center', b: 1, c: G.lang === i ? C.ink : C.soft });
   });
+  say(ctx, T('press'), x + w / 2, ly + 34, { a: 'center', c: blink() });
 
-  // Copyright
-  ctx.fillStyle = '#B0BEC5';
-  ctx.font = '11px Nunito, sans-serif';
-  ctx.fillText(T('copyright'), CW/2, CH - 6);
-
-  // Press prompt
-  ctx.fillStyle = `rgba(255,255,255,${0.5 + Math.sin(t * 3) * 0.3})`;
-  ctx.font = '13px Nunito, sans-serif';
-  ctx.fillText(T('press'), CW/2, 494);
+  ctx.fillStyle = C.ink; ctx.fillRect(0, CH - 30, CW, 30);
+  say(ctx, T('copyright'), CW / 2, CH - 8, { a: 'center', c: C.soft });
 }
 
 function drawConfirmNew(ctx) {
-  ctx.fillStyle = '#0D1117';
-  ctx.fillRect(0, 0, CW, CH);
-  ctx.textAlign = 'center';
-  ctx.fillStyle = '#FFF';
-  ctx.font = 'bold 22px Nunito, sans-serif';
-  ctx.fillText(T('eraseConfirm'), CW/2, CH/2 - 30);
+  drawDiorama(ctx); dim(ctx);
+  const w = 620, x = (CW - w) / 2, y = 220;
+  panel(ctx, x, y, w, 200, T('newGame'));
+  say(ctx, T('eraseConfirm'), CW / 2, y + 76, { a: 'center' });
   ['no', 'yes'].forEach((key, i) => {
-    const selected = G.confirmYes === (i === 1);
-    ctx.fillStyle = selected ? '#00BCD4' : '#B0BEC5';
-    ctx.font = 'bold 22px Nunito, sans-serif';
-    ctx.fillText((selected ? '▶ ' : '') + T(key), CW/2 + (i ? 80 : -80), CH/2 + 25);
+    const on = G.confirmYes === (i === 1), bx = CW / 2 + (i ? 20 : -160);
+    ctx.fillStyle = on ? C.cyan : '#4a6cb4'; ctx.fillRect(bx, y + 98, 140, 40);
+    ctx.fillStyle = on ? (i ? '#a22a36' : '#30498c') : '#18244e'; ctx.fillRect(bx + 2, y + 100, 136, 36);
+    if (on) icon(ctx, 'cursor', bx + 24, y + 118);
+    say(ctx, T(key), bx + 74, y + 125, { a: 'center', b: 1, c: on ? '#ffffff' : C.soft });
   });
-  ctx.fillStyle = '#B0BEC5';
-  ctx.font = '13px Nunito, sans-serif';
-  ctx.fillText('← →  |  ' + T('press') + '  |  ' + T('back'), CW/2, CH/2 + 75);
+  say(ctx, '← →  |  ' + T('press') + '  |  ' + T('back'), CW / 2, y + 176, { a: 'center', c: C.soft });
 }
 
 function drawCredits(ctx) {
-  ctx.fillStyle = '#0D1117';
-  ctx.fillRect(0, 0, CW, CH);
-  ctx.textAlign = 'center';
-  ctx.fillStyle = '#00BCD4';
-  ctx.font = 'bold 32px Nunito, sans-serif';
-  ctx.fillText(T('credits'), CW/2, CH/2 - 90);
-  ctx.fillStyle = '#FFF';
-  ctx.font = 'bold 20px Nunito, sans-serif';
-  ctx.fillText('WISP RUNNER 2', CW/2, CH/2 - 35);
-  ctx.font = '16px Nunito, sans-serif';
-  ctx.fillText(T('creditsBy'), CW/2, CH/2);
-  ctx.fillText(T('copyright'), CW/2, CH/2 + 30);
-  ctx.fillText(T('creditsLicense'), CW/2, CH/2 + 60);
-  ctx.fillStyle = '#B0BEC5';
-  ctx.font = '13px Nunito, sans-serif';
-  ctx.fillText(T('back'), CW/2, CH/2 + 120);
+  drawDiorama(ctx); dim(ctx);
+  const w = 860, x = (CW - w) / 2, y = 160;
+  panel(ctx, x, y, w, 320, T('credits'));
+  const logo = { s: 2, ramp: 'gold', o: 1, deep: 2 };
+  say(ctx, 'WISP RUNNER 2', CW / 2, y + 104, { ...logo, a: 'center' });
+  icon(ctx, 'dish', CW / 2 - textWidth('WISP RUNNER 2', logo) / 2 - 36, y + 90); icon(ctx, 'helmet', CW / 2 + textWidth('WISP RUNNER 2', logo) / 2 + 40, y + 90);
+  say(ctx, T('creditsBy'), CW / 2, y + 152, { a: 'center', b: 1 });
+  say(ctx, T('copyright'), CW / 2, y + 190, { a: 'center' });
+  say(ctx, T('creditsLicense'), CW / 2, y + 228, { a: 'center', c: C.soft });
+  say(ctx, T('back'), CW / 2, y + 288, { a: 'center', c: blink() });
 }
 
 // ── MODULE 18: CITY SELECT ──
+// Coastlines as [longitude, latitude, ...], simplified
+const COAST = [
+  [-124,48,-124,38,-120.5,34.5,-117,32.5,-115.8,30,-114.2,27.8,-112.2,25.5,-110.2,23.2,-109.4,23.3,-111,26,-113,29.2,-114.8,31.8,-112.5,30,-109.5,26,-106,23,-105.4,20.4,-103.5,18.3,-99.5,16.6,-95,16,-92.5,14.5,-87.7,13,-85.7,10.3,-83,8.2,-80.5,7.3,-79,8.8,-77.4,7,-77.3,4,-78.8,1.5,-80,-1,-81,-4.5,-79,-8,-76.3,-13.8,-71.5,-17.5,-70.3,-19,-70.5,-25,-71.6,-30,-73.5,-37,-74,-50,-66,-50,-65,-41,-62.3,-40.6,-62,-39,-57.6,-38,-56.8,-36.3,-58.4,-34.2,-55,-34.9,-53.5,-33.8,-50.2,-30,-48.6,-28,-48.5,-25.5,-46,-23.8,-43.2,-23,-41,-22,-39.5,-18,-38.8,-13,-35,-8.5,-35.2,-5.3,-40,-2.8,-44.5,-2.5,-48,-.7,-50,1.5,-51.5,4.3,-57,6,-60,8.5,-62,10.7,-68,11,-71.5,12.3,-72,11.5,-75,11,-77,8.6,-79,9.6,-82,9,-83.5,11,-83.2,15,-88,15.8,-88.2,18.5,-87,21.5,-90.3,21,-91.5,18.6,-94.5,18.2,-97.3,21,-97.7,24,-97.2,27.7,-94,29.5,-89.5,29.2,-88,30.3,-84,30,-82.7,28,-81.5,25.8,-80.2,25.3,-80.2,27.5,-81.4,31,-78,34,-75.7,35.5,-76,38,-74,40,-70,42,-66,45,-60,48],
+  [-84.8,22,-82,23.1,-77,21.2,-74.3,20.2,-77.7,19.9,-80,21.8], [-74.3,18.5,-73,19.8,-70,19.7,-68.4,18.6,-71,17.8], [-67.2,18.4,-65.7,18.4,-65.9,18,-67.2,18], [-78.3,18.4,-76.3,18.1,-77.2,17.8],
+];
+const NODES = [[152, 138], [174, 190], [118, 174], [562, 462], [508, 494], [178, 84], [334, 286], [446, 566], [296, 138], [540, 208]]; // canvas pixels, nudged where cities touch
+function bakeAmericas() {
+  const p = new Px(CW / 2, CH / 2), m = new Px(CW / 2, CH / 2), X = lon => (lon + 119) * 3.5 + 8, Y = lat => (37 - lat) * 3.5 + 28;
+  for (const c of COAST) m.poly(Array.from({ length: c.length / 2 }, (_, i) => [X(c[i * 2]), Y(c[i * 2 + 1])]), [1], () => 0);
+  const land = (x, y) => x >= 0 && y >= 0 && x < m.w && y < m.h && m.d[y * m.w + x];
+  for (let y = 0; y < p.h; y++) for (let x = 0; x < p.w; x++) {
+    const n = fbm(x / 14, y / 14, 3) - 0.5, lat = 37 - (y - 28) / 3.5 + n * 14, rough = fbm(x / 5, y / 5, 7), slope = fbm((x + 2) / 5, (y - 2) / 5, 7) - rough;
+    if (land(x, y)) {
+      const west = [4, 9, 15].find(d => !land(x - d, y)), high = lat < 9 ? west > 4 && west : lat > 15 && x < 60 && west > 4; // Andes and Sierra Madre
+      const R = high ? RAW.stone : lat > 21 && x < 92 ? RAW.dirt : lat < 8 && lat > -14 && x > 160 ? RAW.lush : RAW.grass;
+      p.put(x, y, R, 0.56 + n * 0.5 + slope * (high ? 3 : 1.2) + (land(x + 1, y - 1) ? 0 : 0.3) - (land(x - 1, y + 1) ? 0 : 0.2));
+    } else if ([1, 2, 3].some(d => land(x, y - d))) p.put(x, y, RAW.dirt, 0.3); // cut edge, like the district model
+    else {
+      const shallow = [3, 6, 10].findIndex(d => land(x - d, y) || land(x + d, y) || land(x, y - d) || land(x, y + d));
+      p.put(x, y, RAW.navy, (shallow < 0 ? 0.26 : 0.56 - shallow * 0.1) + n * 0.12 + ((x - 8) % 35 === 0 || (y - 28) % 35 === 0 ? 0.13 : 0));
+    }
+  }
+  return p.canvas();
+}
+function bakeNode(kind) {
+  const p = new Px(26, 26), R = { locked: RAW.metal, open: RAW.sky, done: RAW.leaf, sel: RAW.terra }[kind], r = kind === 'sel' ? 11 : 8;
+  p.ball(13, 13, r, R, 0, kind === 'locked' ? 0.4 : 0.55);
+  p.outline(INKPX).outline(pack(rgb(kind === 'sel' ? '#fff3d2' : kind === 'locked' ? '#626c84' : kind === 'done' ? C.ok : C.cyan)));
+  return p.canvas();
+}
 function drawCitySelect(ctx) {
-  // Dark map background
-  ctx.fillStyle = '#0D1117';
-  ctx.fillRect(0, 0, CW, CH);
-
-  // Stars background
-  for (let i = 0; i < 60; i++) {
-    const sx = (i * 73 + 10) % CW;
-    const sy = (i * 47 + 20) % CH;
-    ctx.fillStyle = `rgba(255,255,255,${0.2 + Math.sin(performance.now()/1000 + i) * 0.15})`;
-    ctx.fillRect(sx, sy, 2, 2);
+  ctx.drawImage(baked('americas', bakeAmericas), 0, 0);
+  const t = FX.reduced ? 0 : performance.now() / 1000;
+  for (let i = 0; i < 9; i++) if (G.unlockedCities[i]) {
+    const [ax, ay] = NODES[i], [bx, by] = NODES[i + 1], lit = G.unlockedCities[i + 1];
+    drawLink(ctx, ax, ay, bx, by, Math.min(ay, by) - 24, lit ? C.ok : '#7ca4dc', lit ? t : null);
   }
-
-  ctx.textAlign = 'center';
-  ctx.fillStyle = '#FFF';
-  ctx.font = 'bold 28px Nunito, sans-serif';
-  ctx.fillText(T('selectCity'), CW/2, 45);
-
-  // City nodes on map
-  const positions = [
-    {x:250,y:235}, {x:310,y:320}, {x:205,y:305}, // Mexico
-    {x:520,y:410}, {x:470,y:465}, // Brazil
-    {x:450,y:200}, // Dallas
-    {x:400,y:360}, // Bogota
-    {x:545,y:500}, // Buenos Aires
-    {x:550,y:250}, // Miami
-    {x:CW/2,y:542}, // Finale
-  ];
-
-  // Connection lines
-  ctx.strokeStyle = 'rgba(0,188,212,0.2)';
-  ctx.lineWidth = 1;
-  for (let i = 0; i < positions.length - 1; i++) {
-    if (G.unlockedCities[i]) {
-      ctx.beginPath();
-      ctx.moveTo(positions[i].x, positions[i].y);
-      ctx.lineTo(positions[i+1].x, positions[i+1].y);
-      ctx.stroke();
-    }
-  }
-
   CITY_DATA.forEach((city, i) => {
-    const p = positions[i];
-    const unlocked = G.unlockedCities[i];
-    const selected = G.citySelection === i;
-
-    // Node circle
-    ctx.fillStyle = !unlocked ? '#37474F' : selected ? '#00BCD4' : '#0D47A1';
-    ctx.strokeStyle = selected ? '#00E676' : unlocked ? '#00BCD4' : '#455A64';
-    ctx.lineWidth = selected ? 3 : 1.5;
-    ctx.beginPath();
-    ctx.arc(p.x, p.y, selected ? 22 : 16, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-
-    if (!unlocked) {
-      // Lock icon
-      ctx.fillStyle = '#78909C';
-      ctx.font = '14px sans-serif';
-      ctx.fillText('🔒', p.x, p.y + 5);
-    } else {
-      // City number
-      ctx.fillStyle = '#FFF';
-      ctx.font = 'bold 12px Space Mono, monospace';
-      ctx.fillText(`${i + 1}`, p.x, p.y + 4);
-
-      // Stars
-      if (G.cityStars[i] > 0) {
-        ctx.fillStyle = '#FFD600';
-        ctx.font = '10px sans-serif';
-        ctx.fillText('★'.repeat(Math.min(G.cityStars[i], 3)), p.x, p.y + 32);
-      }
-    }
+    const [x, y] = NODES[i], open = G.unlockedCities[i], kind = G.citySelection === i ? 'sel' : !open ? 'locked' : G.cityStars[i] > 2 ? 'done' : 'open';
+    ctx.drawImage(baked('node' + kind, () => bakeNode(kind)), x - 26, y - 26);
+    if (!open) icon(ctx, 'lock', x, y); else say(ctx, `${i + 1}`, x + 1, y + 7, { a: 'center', b: 1, c: '#ffffff' });
+    for (let s = 0; s < G.cityStars[i]; s++) { ctx.fillStyle = C.ink; ctx.fillRect(x - 15 + s * 10, y + 24, 10, 10); ctx.fillStyle = C.warn; ctx.fillRect(x - 13 + s * 10, y + 26, 6, 6); }
   });
 
-  // Selected city info, in a fixed spot so no node covers it
-  const sel = CITY_DATA[G.citySelection];
-  ctx.fillStyle = '#FFF';
-  ctx.font = 'bold 20px Nunito, sans-serif';
-  ctx.fillText(sel.name[G.lang], CW/2, 85);
-  ctx.fillStyle = '#00BCD4';
-  ctx.font = '14px Nunito, sans-serif';
-  ctx.fillText(sel.subtitle[G.lang], CW/2, 107);
-  const levelCount = Math.min(G.cityStars[G.citySelection], 2) + 1;
-  ctx.fillStyle = '#FFF';
-  ctx.font = 'bold 16px Nunito, sans-serif';
-  ctx.fillText(`${levelCount > 1 ? '↑↓ ' : ''}${T('level')} ${G.levelSelection + 1}/3`, CW/2, 135);
-
-  ctx.fillStyle = '#FFD600';
-  ctx.font = '13px Nunito, sans-serif';
-  ctx.fillText(sel.tip[G.lang], CW/2, CH - 45);
-
-  // Instructions
-  ctx.fillStyle = '#B0BEC5';
-  ctx.font = '12px Nunito, sans-serif';
-  ctx.fillText('← →  |  ' + T('press') + '  |  ' + T('back'), CW/2, CH - 20);
+  // Card of the selected city, with its own skyline
+  const c = G.citySelection, sel = CITY_DATA[c], x = 624, y = 40, w = 320, cx = x + w / 2, bg = baked('bg' + c, () => bakeBackdrop(c));
+  panel(ctx, x, y, w, 560, T('selectCity'));
+  ctx.fillStyle = C.ink; ctx.fillRect(x + 14, y + 52, w - 28, 154);
+  ctx.drawImage(bg, c ? 80 : 340, 84, w - 32, 150, x + 16, y + 54, w - 32, 150);
+  const name = wrap(sel.name[G.lang], (w - 32) / 2); // size 2 text is twice as wide
+  name.forEach((l, i) => say(ctx, l, cx, y + 246 + i * 38, { a: 'center', s: textWidth(l, { s: 2 }) > w - 24 ? 1 : 2, c: C.cream }));
+  let ly = y + 238 + name.length * 38;
+  for (const l of wrap(sel.subtitle[G.lang], w - 32)) { say(ctx, l, cx, ly, { a: 'center', c: C.cyan }); ly += 24; }
+  stars(ctx, G.cityStars[c], cx, ly + 10);
+  const levels = Math.min(G.cityStars[c], 2) + 1;
+  ctx.fillStyle = '#30498c'; ctx.fillRect(x + 14, ly + 32, w - 28, 34);
+  say(ctx, `${levels > 1 ? '↑↓ ' : ''}${T('level')} ${G.levelSelection + 1}/3`, cx, ly + 56, { a: 'center', b: 1, c: '#ffffff' });
+  wrap(sel.tip[G.lang], w - 36).forEach((l, i) => say(ctx, l, cx, ly + 98 + i * 24, { a: 'center', c: C.warn }));
+  [T('press'), '← →  |  ' + T('back')].forEach((l, i) => say(ctx, l, cx, y + 518 + i * 24, { a: 'center', c: i ? C.soft : blink() }));
 }
 
 // ── MODULE 19: LEVEL CLEAR / GAME OVER SCREENS ──
 function drawLevelClear(ctx) {
-  ctx.fillStyle = 'rgba(0,0,0,0.6)';
-  ctx.fillRect(0, 0, CW, CH);
+  const w = 600, x = (CW - w) / 2, y = 208, city = CITY_DATA[G.cityIdx];
+  panel(ctx, x, y, w, 264, `${city.name[G.lang]} — Lv.${G.level}`);
+  const big = { a: 'center', s: 2, ramp: 'leaf', c: C.ok };
+  say(ctx, T('levelClear'), CW / 2, y + 88, { ...big, ramp: undefined });
+  stars(ctx, G.levelInCity + 1, CW / 2, y + 114);
+  say(ctx, `${T('score')}: ${G.score.toLocaleString()}`, CW / 2, y + 158, { a: 'center', b: 1 });
+  if (G.signalArcs.length > 0 && G.signalArcs.every(a => a.quality === 'excellent')) say(ctx, `★ ${T('allExcellent')} ★`, CW / 2, y + 186, { a: 'center', c: C.warn });
 
-  ctx.textAlign = 'center';
-
-  // City and level info
-  const city = CITY_DATA[G.cityIdx];
-  ctx.fillStyle = '#00BCD4';
-  ctx.font = 'bold 18px Nunito, sans-serif';
-  ctx.fillText(`${city.name[G.lang]} — Lv.${G.level}`, CW/2, CH/2 - 80);
-
-  ctx.fillStyle = '#00E676';
-  ctx.font = 'bold 48px Nunito, sans-serif';
-  ctx.shadowColor = '#00E676';
-  ctx.shadowBlur = 15;
-  ctx.fillText(T('levelClear'), CW/2, CH/2 - 30);
-  ctx.shadowBlur = 0;
-
-  ctx.fillStyle = '#FFF';
-  ctx.font = 'bold 24px Nunito, sans-serif';
-  ctx.fillText(`${T('score')}: ${G.score.toLocaleString()}`, CW/2, CH/2 + 20);
-
-  const allExcellent = G.signalArcs.length > 0 && G.signalArcs.every(a => a.quality === 'excellent');
-  if (allExcellent) {
-    ctx.fillStyle = '#FFD600';
-    ctx.font = 'bold 18px Nunito, sans-serif';
-    ctx.fillText(`★ ${T('allExcellent')} ★`, CW/2, CH/2 + 55);
-  }
-
-  // Show what's next
-  const cityLevels = city.levels;
-  const nextLevelInCity = G.levelInCity + 1;
-  ctx.font = '15px Nunito, sans-serif';
-  if (nextLevelInCity < cityLevels.length) {
-    ctx.fillStyle = '#00BCD4';
-    ctx.fillText(`→ ${city.name[G.lang]} Lv.${cityLevels[nextLevelInCity]}`, CW/2, CH/2 + 85);
-  } else if (G.cityIdx < 9) {
-    const nextCity = CITY_DATA[G.cityIdx + 1];
-    ctx.fillStyle = '#FFD600';
-    ctx.fillText(`★ ${nextCity.name[G.lang]} ${['UNLOCKED!','¡DESBLOQUEADA!','DESBLOQUEADA!'][G.lang]}`, CW/2, CH/2 + 85);
-  } else {
-    ctx.fillStyle = '#FFD600';
-    ctx.fillText(`★ ${T('gameComplete')} ★`, CW/2, CH/2 + 85);
-  }
-
-  ctx.fillStyle = `rgba(255,255,255,${0.5 + Math.sin(performance.now()/300) * 0.3})`;
-  ctx.font = '14px Nunito, sans-serif';
-  ctx.fillText(T('press'), CW/2, CH/2 + 120);
+  // What's next
+  const next = city.levels[G.levelInCity + 1];
+  if (next) say(ctx, `→ ${city.name[G.lang]} Lv.${next}`, CW / 2, y + 214, { a: 'center', c: C.cyan });
+  else if (G.cityIdx < 9) say(ctx, `★ ${CITY_DATA[G.cityIdx + 1].name[G.lang]} ${['UNLOCKED!', '¡DESBLOQUEADA!', 'DESBLOQUEADA!'][G.lang]}`, CW / 2, y + 214, { a: 'center', c: C.warn });
+  else say(ctx, `★ ${T('gameComplete')} ★`, CW / 2, y + 214, { a: 'center', c: C.warn });
+  say(ctx, T('press'), CW / 2, y + 244, { a: 'center', c: blink() });
 }
 
 function drawGameOver(ctx) {
-  ctx.fillStyle = 'rgba(0,0,0,0.75)';
-  ctx.fillRect(0, 0, CW, CH);
+  dim(ctx);
+  const w = 520, x = (CW - w) / 2, y = 208;
+  panel(ctx, x, y, w, 224);
+  say(ctx, T('gameOver'), CW / 2, y + 72, { a: 'center', s: 2, c: C.bad });
+  say(ctx, `${T('score')}: ${G.score.toLocaleString()}`, CW / 2, y + 116, { a: 'center', b: 1 });
+  say(ctx, `★ HI: ${G.hiScore.toLocaleString()}`, CW / 2, y + 146, { a: 'center', c: C.warn });
+  say(ctx, T('press'), CW / 2, y + 194, { a: 'center', c: blink() });
+}
 
-  ctx.textAlign = 'center';
-  ctx.fillStyle = '#FF1744';
-  ctx.font = 'bold 48px Nunito, sans-serif';
-  ctx.fillText(T('gameOver'), CW/2, CH/2 - 30);
-
-  ctx.fillStyle = '#FFF';
-  ctx.font = 'bold 20px Nunito, sans-serif';
-  ctx.fillText(`${T('score')}: ${G.score.toLocaleString()}`, CW/2, CH/2 + 20);
-  ctx.fillText(`★ HI: ${G.hiScore.toLocaleString()}`, CW/2, CH/2 + 50);
-
-  ctx.fillStyle = `rgba(255,255,255,${0.5 + Math.sin(performance.now()/300) * 0.3})`;
-  ctx.font = '14px Nunito, sans-serif';
-  ctx.fillText(T('press'), CW/2, CH/2 + 100);
+function drawPaused(ctx) {
+  dim(ctx);
+  panel(ctx, CW / 2 - 190, 230, 380, 170);
+  say(ctx, T('paused'), CW / 2, 292, { a: 'center', s: 2 });
+  say(ctx, T('resume'), CW / 2, 336, { a: 'center', c: C.soft });
+  say(ctx, T('quitMenu'), CW / 2, 366, { a: 'center', c: C.soft });
 }
 
 function drawInstructions(ctx) {
-  ctx.fillStyle = 'rgba(0,0,0,0.85)';
-  ctx.fillRect(0, 0, CW, CH);
-
-  ctx.textAlign = 'center';
-
-  // Title
-  ctx.fillStyle = '#00BCD4';
-  ctx.font = 'bold 32px Nunito, sans-serif';
-  ctx.fillText(T('instructions'), CW/2, 60);
-
-  // Decorative antenna
-  ctx.fillStyle = '#00BCD4';
-  ctx.font = '28px sans-serif';
-  ctx.fillText('📡', CW/2 - 170, 60);
-  ctx.fillText('🗼', CW/2 + 170, 60);
-
-  // Instruction lines
+  if (G.prevState === STATES.TITLE || !currentMap) drawDiorama(ctx); else { drawSky(ctx, G.cityIdx); drawMap(ctx); }
+  dim(ctx);
+  const x = 20, y = 8, w = 920;
+  panel(ctx, x, y, w, 624, T('instructions'));
+  // The legend uses the game's own sprites
+  const small = (c, cx, cy) => ctx.drawImage(c, snap(cx - c.width / 2), snap(cy - c.height / 2));
   const lines = [
-    { icon: '🎯', text: T('instrGoal'), color: '#FFD600' },
-    { icon: '🏃', text: T('instrMove'), color: '#FFF' },
-    { icon: '🧗', text: T('instrClimb'), color: '#FFF' },
-    { icon: '⚡', text: T('instrClimbTip'), color: '#00E676' },
-    { icon: '📡', text: T('instrAlign'), color: '#FFF' },
-    { icon: '🔒', text: T('instrLock'), color: '#FFF' },
-    { icon: '⭐', text: T('instrSignal'), color: '#00E676' },
-    { icon: '🌧️', text: T('instrWeather'), color: '#FF9800' },
-    { icon: '🚐', text: T('instrComp'), color: '#FF1744' },
-    { icon: '🚩', text: T('instrNego'), color: '#FF9800' },
-    { icon: '🔄', text: T('instrRotate'), color: '#00BCD4' },
-    { icon: '⏸', text: T('instrPause'), color: '#B0BEC5' },
-    { icon: 'ℹ️', text: T('instrHelp'), color: '#B0BEC5' },
+    [cy => small(pinSprite('free'), 62, cy), 'instrGoal', C.warn],
+    [cy => icon(ctx, 'helmet', 62, cy, helmetIdx()), 'instrMove'],
+    [cy => icon(ctx, 'ladder', 62, cy), 'instrClimb'],
+    [cy => icon(ctx, 'lightning', 62, cy), 'instrClimbTip', C.ok],
+    [cy => icon(ctx, 'dish', 62, cy), 'instrAlign'],
+    [cy => icon(ctx, 'lock', 62, cy), 'instrLock'],
+    [cy => icon(ctx, 'star', 62, cy), 'instrSignal', C.ok],
+    [cy => icon(ctx, 'rain', 62, cy), 'instrWeather', C.orange],
+    [cy => icon(ctx, 'van', 62, cy), 'instrComp', C.bad],
+    [cy => small(pinSprite('taken'), 62, cy), 'instrNego', C.orange],
+    [cy => icon(ctx, 'turn', 62, cy), 'instrRotate', C.cyan],
+    [cy => icon(ctx, 'pause', 62, cy), 'instrPause', C.soft],
+    [cy => icon(ctx, 'help', 62, cy), 'instrHelp', C.soft],
   ];
-
-  const startY = 95;
-  const lineH = 32;
-
-  lines.forEach((line, i) => {
-    const y = startY + i * lineH;
-
-    // Icon
-    ctx.font = '18px sans-serif';
-    ctx.fillText(line.icon, CW/2 - 280, y + 5);
-
-    // Text
-    ctx.fillStyle = line.color;
-    ctx.font = '15px Nunito, sans-serif';
-    ctx.textAlign = 'left';
-    ctx.fillText(line.text, CW/2 - 250, y + 4);
-    ctx.textAlign = 'center';
-  });
+  lines.forEach(([art, key, c], i) => { const cy = 80 + i * 34; art(cy); say(ctx, T(key), 100, cy + 7, { c }); });
 
   // Signal quality guide
-  const guideY = startY + lines.length * lineH + 20;
-  ctx.fillStyle = '#546E7A';
-  ctx.fillRect(CW/2 - 200, guideY - 5, 400, 70);
-  ctx.fillStyle = '#263238';
-  ctx.fillRect(CW/2 - 198, guideY - 3, 396, 66);
-
-  ctx.font = 'bold 12px Space Mono, monospace';
-  ctx.fillStyle = '#00BCD4';
-  ctx.fillText(T('signalGuide'), CW/2, guideY + 12);
-
-  ctx.font = '12px Space Mono, monospace';
-  ctx.fillStyle = '#00E676';
-  ctx.fillText(`-65 dBm+  →  ${T('qExcellent')}  →  x2 ${T('points')} ⭐`, CW/2, guideY + 30);
-  ctx.fillStyle = '#FFD600';
-  ctx.fillText(`-65 / -75 dBm  →  ${T('qGood')}  →  x1 ${T('points')}`, CW/2, guideY + 45);
-  ctx.fillStyle = '#FF1744';
-  ctx.fillText(`< -75 dBm  →  ${T('qWeak')}  →  x0.5 ${T('points')}`, CW/2, guideY + 60);
-
-  // Close hint
-  ctx.fillStyle = `rgba(255,255,255,${0.5 + Math.sin(performance.now()/300) * 0.3})`;
-  ctx.font = '13px Nunito, sans-serif';
-  ctx.fillText('H / ESC / ENTER', CW/2, CH - 30);
-
-  ctx.fillStyle = '#455A64';
-  ctx.font = '11px Nunito, sans-serif';
-  ctx.fillText(T('copyright'), CW/2, CH - 10);
+  ctx.fillStyle = '#4a6cb4'; ctx.fillRect(x + 16, 514, w - 32, 2);
+  say(ctx, T('signalGuide'), 40, 542, { b: 1, c: C.cyan });
+  [['-65 dBm+', 'qExcellent', 'x2', C.ok], ['-65 / -75 dBm', 'qGood', 'x1', C.warn], ['< -75 dBm', 'qWeak', 'x0.5', C.bad]].forEach(([range, q, mult, c], i) => {
+    const gx = 40 + i * 298; ctx.fillStyle = c; ctx.fillRect(gx, 554, 270, 4);
+    say(ctx, range, gx, 580, { c }); say(ctx, `${T(q)} ${mult}`, gx + 270, 580, { a: 'right', c });
+  });
+  say(ctx, 'H / ESC / ENTER', CW / 2, 614, { a: 'center', c: blink() });
 }
 
 // ── MODULE 20: GAME UPDATE ──
@@ -2761,33 +2466,11 @@ function render() {
 
       if (G.state === STATES.CLIMBING) drawClimbUI(ctx);
       if (G.state === STATES.NEGOTIATING) drawNegotiationUI(ctx);
-      if (G.state === STATES.ALIGNING) {
-        // Draw signal beam during alignment
-        if (align.currentPoint) {
-          const from = isoToScreen(align.currentPoint.x, align.currentPoint.y, align.currentPoint.floors);
-          const to = isoToScreen(align.currentPoint.tower.x, align.currentPoint.tower.y, align.currentPoint.tower.height);
-          const sigPct = Math.max(0, (align.signal + 100) / 50);
-          ctx.strokeStyle = `rgba(0,230,118,${sigPct * 0.5})`;
-          ctx.lineWidth = 2;
-          ctx.setLineDash([6, 4]);
-          ctx.beginPath();
-          ctx.moveTo(from.sx, from.sy - 10);
-          ctx.lineTo(to.sx, to.sy);
-          ctx.stroke();
-          ctx.setLineDash([]);
-        }
+      if (G.state === STATES.ALIGNING && align.currentPoint) { // beam towards the tower, denser as the signal grows
+        const p = align.currentPoint, a = isoToScreen(p.x, p.y, p.floors), b = isoToScreen(p.tower.x, p.tower.y, p.tower.height), n = Math.hypot(b.sx - a.sx, b.sy - a.sy) / 8 | 0, power = Math.max(0, (align.signal + 100) / 50);
+        for (let i = 0; i <= n; i++) if ((i * 7 % 10) / 10 < power) { const x = snap(a.sx + (b.sx - a.sx) * i / n), y = snap(a.sy - 10 + (b.sy + 14 - a.sy) * i / n); ctx.fillStyle = C.ink; ctx.fillRect(x - 2, y - 2, 6, 6); ctx.fillStyle = C.ok; ctx.fillRect(x, y, 2, 2); }
       }
-      if (G.state === STATES.PAUSED) {
-        ctx.fillStyle = 'rgba(0,0,0,0.5)';
-        ctx.fillRect(0, 0, CW, CH);
-        ctx.fillStyle = '#FFF';
-        ctx.font = 'bold 36px Nunito, sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText(T('paused'), CW/2, CH/2);
-        ctx.font = '14px Nunito, sans-serif';
-        ctx.fillText(T('resume'), CW/2, CH/2 + 35);
-        ctx.fillText(T('quitMenu'), CW/2, CH/2 + 58);
-      }
+      if (G.state === STATES.PAUSED) drawPaused(ctx);
       // Proximity hint + far-target waypoint arrow
       if (G.state === STATES.PLAYING && tech.z === 0) {
         let nearest = null, nearestDist = Infinity;
@@ -2858,18 +2541,11 @@ function render() {
 
   if (shaking) ctx.restore();
 
-  // Always draw notifications on top
-  drawParticles(ctx);
+  if (ACTIVE_STATES.includes(G.state)) drawParticles(ctx);
+  drawNotifications(ctx);
 
-  // Update HUD and panels
-  updateHUD();
-  renderAlignPanel();
-  if (G.state === STATES.PLAYING || G.state === STATES.ALIGNING || G.state === STATES.CLIMBING || G.state === STATES.NEGOTIATING) {
-    drawMinimap();
-    document.getElementById('minimap').style.display = 'block';
-  } else {
-    document.getElementById('minimap').style.display = 'none';
-  }
+  drawHUD(ctx);
+  drawAlignPanel(ctx);
 }
 
 // ── MODULE 22: GAME LOOP ──
@@ -2895,6 +2571,7 @@ function gameLoop(timestamp) {
 // Shrink the whole game (canvas + HUD) to fit small windows
 function fitToWindow() {
   const k = Math.min(1, innerWidth / CW, innerHeight / CH);
+  canvas.style.imageRendering = Number.isInteger(k * devicePixelRatio) ? 'pixelated' : 'auto'; // crisp on Retina; smooth when pixels cannot map evenly
   document.getElementById('gameWrapper').style.transform = `scale(${k})`;
 }
 window.addEventListener('resize', fitToWindow);
