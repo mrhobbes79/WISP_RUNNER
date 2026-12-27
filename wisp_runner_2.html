@@ -1517,14 +1517,38 @@ function bakeBackdrop(cityIdx) {
     if (L.sea && y < shore) p.put(x, y, SEA, y > shore - 2 ? 1 : 0.42 + (y - HOR) / 160 + (hash(x >> 2, y, 13) > 0.86 ? 0.22 : 0) + (abs(x - 400) < 10 + (y - HOR) * 0.5 && hash(x >> 1, y, 14) > 0.55 ? 0.42 : 0));
     else p.put(x, y, F, 0.62 + (y - HOR) / 1800 + (fbm(x / 40, y / 20, 5) - 0.5) * 0.10);
   }
-  for (let row = 0, y = HOR + 8; y < BG_H + 8; row++, y += 4) for (let col = -1; col < BG_W / 16 + 1; col++) {
-    const x = col * 16 + (row & 1) * 8, i = (x / 8 + row) >> 1, j = (row - x / 8) >> 1, h = hash(i, j, 3); // street grid of the valley
-    const river = abs(y - (HOR + 88 + Math.sin(x / 70) * 14 + x * 0.10)) < 10;
-    if (L.sea && y < HOR + 18 + L.sea || h < 0.14 || river || i % 5 === 0 || j % 4 === 0) continue;
-    const tall = 2 + round(hash(i, j, 4) ** 5 * 15 * (1 - (y - HOR) / 420)), k = 0.08 * hash(i, j, 5), fade = (y - HOR) / BG_H * 0.12;
+  valley(L, (x, y, i, j, street, tall) => {
+    if (street) return;
+    const k = 0.08 * hash(i, j, 5), fade = (y - HOR) / BG_H * 0.12;
     p.box(x, y, 3, 3, tall, (f, s, up) => f === 'T' ? [F, 0.92 + k] : L.night && hash(x + s, y + up, 6) > 0.84 ? [W, 0.5] : [F, (f === 'R' ? 0.72 : 0.42) + k + fade]);
-  }
+  });
   return p.canvas();
+}
+
+// Street grid of the valley: fn(x, y, i, j, street, height) for every block outside the sea and the river
+function valley(L, fn) {
+  for (let row = 0, y = HOR + 8; y < BG_H + 8; row++, y += 4) for (let col = -1; col < BG_W / 16 + 1; col++) {
+    const x = col * 16 + (row & 1) * 8, i = (x / 8 + row) >> 1, j = (row - x / 8) >> 1, h = hash(i, j, 3);
+    if (L.sea && y < HOR + 18 + L.sea || abs(y - (HOR + 88 + Math.sin(x / 70) * 14 + x * 0.10)) < 10) continue;
+    fn(x, y, i, j, h < 0.14 || i % 5 === 0 || j % 4 === 0, 2 + round(hash(i, j, 4) ** 5 * 15 * (1 - (y - HOR) / 420)));
+  }
+}
+
+// Level 30: with the last antenna the whole valley gets its lights, ring by ring from the district outwards
+const RINGS = 4;
+function bakeLights(ring) {
+  const p = new Px(BG_W, BG_H);
+  valley(usePalette(9), (x, y, i, j, street, tall) => {
+    if (min(RINGS - 1, floor(hypot(x - 270, (y - 195) * 1.8) / 78)) !== ring) return;
+    if (street) { if ((i + j) % 2) { p.rect(x - 1, y + 2, 2, 1, PAL.lamp, 0.95); p.rect(x - 2, y + 3, 4, 1, PAL.lamp, 0.35); } return; }
+    p.box(x, y, 3, 3, tall, (f, s, up) => f === 'T' ? (hash(i, j, 9) > 0.8 ? [PAL.teal, 1] : null) : hash(x + s, y + up, 6) > 0.35 ? [PAL.lamp, f === 'R' ? 0.8 : 0.5] : null);
+  });
+  return p.canvas();
+}
+const lightsKey = i => ['bgLights' + i, () => bakeLights(i)];
+function litRings() { // how many rings are on: 0 until the last antenna, then one every 0.3 s of the result screen
+  if (G.level !== 30 || !G.required || G.installed < G.required) return 0;
+  return FX.reduced ? RINGS : G.state === STATES.LEVEL_CLEAR ? min(RINGS, 1 + floor((4 - G.levelClearTimer) / 0.3)) : 1;
 }
 
 function paintLandmark(p, cityIdx, hz) {
@@ -1733,6 +1757,7 @@ function drawSky(ctx, cityIdx) {
   const bg = baked('bg' + cityIdx, () => bakeBackdrop(cityIdx)), t = FX.reduced ? 0 : performance.now() / 1000, cam = G.camera;
   const lim = (v, m) => max(-m, min(m, v)), x = snap(-60 + lim(cam.x * 0.08, 60)), y = snap(-30 + lim(cam.y * 0.05, 28));
   ctx.drawImage(bg, x, y);
+  if (cityIdx === 9) for (let i = 0; i < litRings(); i++) ctx.drawImage(baked(...lightsKey(i)), x, y);
   if (cityIdx === 0 && !FX.reduced) { // Faro del Comercio laser, in fat pixels
     ctx.fillStyle = 'rgba(0,230,118,0.55)';
     for (const o of [0, Math.PI]) for (let i = 8; i < 150; i++) if (i & 1) ctx.fillRect(snap(x + 336 + Math.cos(t * 0.8 + o) * i * 2), snap(y + 78 + Math.sin(t * 0.8 + o) * i * 0.5 - i * 0.3), 2, 2);
@@ -1749,6 +1774,7 @@ function drawMap(ctx) {
     for (const k of bakes.keys()) if (/^(map|van)/.test(k) || k.startsWith('bg') && k !== 'bg' + G.cityIdx) bakes.delete(k); // one district in memory; vans take the city's palette
     const keep = G.rotation, views = [0, 1, 2, 3].map(r => { G.rotation = r; return bakeMap(currentMap, G.cityIdx); });
     G.rotation = keep;
+    if (G.level === 30) for (let i = 0; i < RINGS; i++) baked(...lightsKey(i)); // ready before the finale
     return views;
   })[G.rotation];
   ctx.drawImage(m.c, snap(ISO_OFFSET_X + G.camera.x) - m.ox, snap(ISO_OFFSET_Y + G.camera.y) - m.oy);
@@ -2522,7 +2548,7 @@ function render() {
       drawMap(ctx);
       drawSignalArcs(ctx);
       drawParticles(ctx);
-      drawLevelClear(ctx);
+      if (G.level !== 30 || FX.reduced || G.levelClearTimer < 2.8) drawLevelClear(ctx); // first the valley lights up
       break;
     case STATES.GAME_OVER:
       drawSky(ctx, G.cityIdx);
