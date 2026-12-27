@@ -6,7 +6,7 @@ const html = fs.readFileSync(path.join(__dirname, 'wisp_runner_2.html'), 'utf8')
 const code = html.match(/<script>([\s\S]*)<\/script>/)[1];
 assert(!/https?:\/\//.test(html), 'the game must not load anything from the network');
 
-function boot({ save, blocked, system = false, seed = 1 } = {}) {
+function boot({ save, blocked, system = false, seed = 1, width = 960, height = 640, dpr = 1 } = {}) {
   const on = {}, store = { wisprunner_save: save };
   const grad = { addColorStop() {} };
   const ctx2d = new Proxy({}, {
@@ -15,7 +15,7 @@ function boot({ save, blocked, system = false, seed = 1 } = {}) {
   });
   const els = {};
   const g = {
-    console, setTimeout: () => 0, setInterval: () => 0, clearInterval() {}, innerWidth: 960, innerHeight: 640, devicePixelRatio: 1,
+    console, setTimeout: () => 0, setInterval: () => 0, clearInterval() {}, innerWidth: width, innerHeight: height, devicePixelRatio: dpr,
     performance: { now: () => g.now }, now: 0, matchMedia: () => ({ matches: system }),
     requestAnimationFrame: f => { g.raf = f; },
     addEventListener: (e, f) => { on[e] = f; },
@@ -26,11 +26,11 @@ function boot({ save, blocked, system = false, seed = 1 } = {}) {
   if (blocked) Object.defineProperty(g, 'localStorage', { get() { throw new Error('SecurityError'); } });
   vm.createContext(g);
   vm.runInContext(`{ let s = ${seed}; Math.random = () => (s = s * 48271 % 2147483647) / 2147483647; }`, g);
-  vm.runInContext(code + '\n;globalThis.x = { G, STATES, tech, align, climb, negotiate, isoToScreen, FX, STRINGS, CITY_DATA, GLYPHS, MARKS, textWidth };', g);
+  vm.runInContext(code + '\n;globalThis.x = { G, STATES, tech, align, climb, negotiate, isoToScreen, FX, STRINGS, CITY_DATA, GLYPHS, MARKS, textWidth, MISS_PAUSE };', g);
   g.initAudio = () => {}; // no sound here
   const held = new Set();
   const game = {
-    ...g.x, on, store, g,
+    ...g.x, on, store, g, els,
     get state() { return Object.keys(g.x.STATES)[g.x.G.state]; },
     frame(hz = 60) { g.now += 1000 / hz; g.raf(g.now); },
     down(code) { held.add(code); on.keydown({ code, key: code, preventDefault() {} }); },
@@ -207,6 +207,49 @@ console.log('ok  reduced effects');
   for (const key of ['press', 'back', 'selectCity']) fits(key, 296);
   for (const key of ['alignTitle', 'signalStrength', 'lockAntenna']) fits(key, 276);
   CITY_DATA.forEach(c => c.name.forEach(n => assert(textWidth(n, { b: 1 }) <= 296, n)));
-  fits('levelClear', 580, { s: 2 }); fits('gameOver', 500, { s: 2 }); fits('allExcellent', 540); fits('copyright', 840); fits('eraseConfirm', 590); fits('climbPrompt', 344); fits('windWarn', 312);
+  fits('levelClear', 580, { s: 2 }); fits('gameOver', 500, { s: 2 }); fits('allExcellent', 540); fits('copyright', 840); fits('eraseConfirm', 590); fits('climbPrompt', 344); fits('windWarn', 312); fits('locked', 200, { b: 1 }); fits('cleared', 200); fits('climbMiss', 200, { b: 1 }); for (const key of ['tooLow', 'tooHigh']) fits(key, 200, { b: 1 });
   console.log('ok  texts');
 }
+
+// 9. A missed offer: cursor and zone stand still for the pause, SPACE is ignored, and play resumes exactly where it was
+{
+  const b = boot({ save: FULL }), { G, negotiate, MISS_PAUSE } = b, frames = Math.round(MISS_PAUSE * 60);
+  b.g.startLevel(3, 1); const pt = G.installPoints[0]; pt.takenByCompetitor = 'JAMMER'; b.g.startNegotiation(pt);
+  for (let n = 1; n <= 3; n++) {
+    while (Math.abs(negotiate.cursor - negotiate.sweetSpot) < 20) b.frame();
+    b.down('Space'); b.frame(); b.up('Space');
+    const { cursor, cursorDir, sweetSpot } = negotiate, timer = G.timer;
+    assert.deepStrictEqual([negotiate.attempts, negotiate.phase, G.notifications.length], [n, 'bidding', 0]);
+    for (let i = 0; i < frames - 1; i++) { if (i === 5) b.down('Space'); if (i === 7) b.up('Space'); b.frame(); assert.deepStrictEqual([negotiate.cursor, negotiate.sweetSpot, negotiate.attempts], [cursor, sweetSpot, n], 'frozen'); }
+    b.frame(); b.frame();
+    assert.strictEqual(G.timer, timer, 'the level clock does not pay for the pause');
+    if (n < 3) { b.frame(); assert(Math.abs(negotiate.sweetSpot - sweetSpot) <= 7.5 && negotiate.cursor !== cursor && negotiate.cursorDir === cursorDir); }
+    else assert.deepStrictEqual([negotiate.phase, negotiate.won, negotiate.sweetSpot], ['result', false, sweetSpot]);
+  }
+  for (let i = 0; i < 100; i++) b.frame();
+  assert.strictEqual(b.state, 'PLAYING'); assert.strictEqual(pt.takenByCompetitor, 'JAMMER');
+  // leaving during the pause and coming back starts clean
+  b.g.startNegotiation(pt); while (Math.abs(negotiate.cursor - negotiate.sweetSpot) < 20) b.frame();
+  b.press('Space'); b.press('Escape'); assert.strictEqual(b.state, 'PLAYING'); b.g.startNegotiation(pt); assert.deepStrictEqual([negotiate.freeze, negotiate.attempts], [0, 0]);
+  console.log('ok  missed offer');
+}
+
+// 10. Aligning brings the rooftop left of the panel; a missed climb slips back 8 as always and shows it
+{
+  const b = boot({ save: FULL }), { G, climb, align } = b;
+  for (let rot = 0; rot < 4; rot++) {
+    b.g.startLevel(9, 2); G.rotation = rot; G.weatherDelay = 1e9; const pt = G.installPoints.reduce((p, q) => q.floors > p.floors ? q : p);
+    b.g.startClimb(pt); climb.progress = 20; while (Math.abs(climb.progress - climb.zones[climb.currentZoneIdx].pos) < climb.zones[climb.currentZoneIdx].width + 1) b.frame();
+    const p = climb.progress; b.down('Space'); b.frame(); b.up('Space'); assert(Math.abs(climb.progress - (p + 0.3 - 8)) < 1e-9 && climb.miss > 0);
+    climb.progress = 1e3; for (let i = 0; i < 90; i++) b.frame();
+    const roof = b.isoToScreen(pt.x, pt.y, pt.floors); assert(b.state === 'ALIGNING' && Math.hypot(roof.sx - 330, roof.sy - 300) < 8, `roof at ${roof.sx},${roof.sy}`);
+  }
+  console.log('ok  climb miss and rooftop camera');
+}
+
+// 11. The window scale: free below 1x, then 1x, 1.5x and 2x only; hard pixels only when they map evenly
+for (const [width, height, dpr, k, crisp] of [[480, 320, 1, 0.5, true], [700, 640, 1, 700 / 960, false], [960, 640, 1, 1, true], [1300, 900, 2, 1, true], [1440, 960, 1, 1.5, true], [1920, 1080, 1, 1.5, true], [2560, 1440, 1, 2, true], [5000, 5000, 1, 2, true]]) {
+  const { els } = boot({ width, height, dpr });
+  assert.strictEqual(els.gameWrapper.style.transform, `scale(${k})`); assert.strictEqual(els.gameCanvas.style.imageRendering, crisp ? 'pixelated' : 'auto', `${width}x${height}@${dpr}`);
+}
+console.log('ok  window scale');

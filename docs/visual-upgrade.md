@@ -115,7 +115,7 @@ Misma medida que en BAND//WIDTH: porcentaje del contorno que llega a 3:1.
 
 ## 8. Fuera de esta entrega
 
-- El técnico atraviesa edificios y se dibuja encima de ellos, como antes: sin colisiones, ocultarlo lo perdería de vista.
+- El técnico y las camionetas siguen atravesando edificios: la regla no cambia, solo el dibujo (ver "Corte" en la sección 9).
 - `wisp_runner.html` (la versión 1) no se toca.
 
 ## 9. Decisiones de la implementación
@@ -125,11 +125,16 @@ Misma medida que en BAND//WIDTH: porcentaje del contorno que llega a 3:1.
 | Texto y HUD | Fuente de mapa de bits propia de 5x7 en la misma rejilla (14 px de altura de mayúscula en pantalla), con acentos EN/ES/PT. Sustituye al texto del sistema y a los emoji. |
 | Título y menús | El distrito de Monterrey dibujado por el propio juego. |
 | Mapa de ciudades | América en relieve con enlaces de fibra; la ficha usa el horizonte de cada ciudad. |
-| Escalada | También pasa al nuevo dibujo. La zona amarilla mide lo que acepta la regla. |
+| Escalada | También pasa al nuevo dibujo. La zona amarilla mide lo que acepta la regla, los pisos coinciden con su número y un fallo lo dice en rojo. |
 | Pista de ESPACIO | Una sola, sobre el punto en el que ESPACIO actúa (menos de 1.2 casillas). |
 | Rótulos | Buscan un hueco libre alrededor de la camioneta; si no hay, se omiten. La pista nunca se omite. |
-| Técnico | Línea clara entre dos de tinta y una flecha encima. Al alinear se dibuja en la azotea que subió. |
-| Camionetas | Color sin el tinte de la ciudad, para distinguirlas de noche. |
-| Enlaces | Tinta continua y opaca; el débil pasa a `#FF7A66`. |
+| Técnico | Línea clara entre dos de tinta y una flecha encima. Al alinear se dibuja en la azotea que subió, y la cámara la lleva a (330, 300). |
+| Camionetas | Color sin el tinte de la ciudad, para distinguirlas de noche, y franja de ese color en el rótulo. Si dos coinciden, cada una se dibuja a 12 px de su sitio. |
+| Corte | Quien está detrás o dentro de un edificio abre a sus pies un óvalo (72x52 px el técnico, 92x60 las camionetas) con la calle sin edificios, borde de tinta tramado y un aro en el suelo para el técnico. Se abre en 5 cuadros. |
+| Negociación fallida | 0.4 s quietos con la marca roja y "MUY BAJA" o "MUY ALTA"; después se mueve la zona. Mismas probabilidades y el reloj no corre. |
+| Avisos flotantes | Los resultados (enlace, negociación, nivel) se leen en su panel, sin duplicado flotante. |
+| Marcadores | Los que quedarían bajo la barra superior se dibujan justo debajo de ella. |
+| Ventana | Se reduce libremente; crece solo a 1.5x o 2x para que los píxeles queden parejos. |
+| Enlaces | Tinta continua y opaca; colores de la paleta de la interfaz. |
 | Nivel 30 | Cuatro anillos de luces, uno cada 0.3 s; el panel aparece a los 1.2 s. Con efectos reducidos, todo encendido desde el principio. |
 | Efectos reducidos | Solo se guarda lo que elija el jugador; sin elección, sigue al sistema aunque cambie. |
