@@ -22,10 +22,17 @@ Está diseñado como una carta de amor a la industria de fixed wireless — y co
 
 - **Flechas**: Mover al técnico
 - **Space**: Subir/bajar, instalar antena, interactuar
-- **Q / E**: Rotar la cámara
+- **Q / E**: Rotar la cámara (las flechas siguen a la pantalla)
 - **H**: Mostrar ayuda en pantalla
-- **P / ESC**: Pausa
+- **P / ESC**: Pausa (desde la pausa, **M** sale al menú). Al alinear una antena, ESC baja del techo
+- **↑ / ↓ en el mapa de ciudades**: Elegir nivel; los ya terminados se pueden repetir
 - **L**: Cambiar idioma (EN / ES / PT)
+
+---
+
+### Vidas
+
+Empiezas con 3 corazones. Quedarte sin tiempo cuesta uno y reinicia el nivel. En tormenta eléctrica, un rayo cuesta uno si te alcanza subiendo o en el techo (máximo uno por tormenta).
 
 ---
 
@@ -34,18 +41,18 @@ Está diseñado como una carta de amor a la industria de fixed wireless — y co
 WISP Runner 2 recorre 10 ciudades reales, cada una con 3 niveles y retos distintos:
 
 1. Monterrey, México 🏔️ Cerro de la Silla · Faro del Comercio  
-2. Ciudad de México, México 🌆 Torre Latinoamericana  
+2. Ciudad de México, México 🌆 Ángel de la Independencia  
 3. Guadalajara, México ⛪ Centro histórico y hubs tech  
 4. Rio de Janeiro, Brasil 🗿 Cristo Redentor · playa y morros  
-5. São Paulo, Brasil 🏙️ Skyline denso y helicópteros  
+5. São Paulo, Brasil 🏙️ Skyline denso  
 6. Dallas, Texas, USA 🗼 Reunion Tower · suburbios  
 7. Bogotá, Colombia ⛰️ Andes y altura  
 8. Buenos Aires, Argentina 🗽 Obelisco · La Boca  
-9. Miami, Florida, USA 🌴 Art Deco · huracanes  
+9. Miami, Florida, USA 🌴 Art Deco · palmeras  
 10. Grand Finale 🌎 Conecta toda la red
 
 Cada ciudad incrementa la dificultad con:
-- Más interferencia
+- Zonas de agarre y de negociación más estrechas
 - Clima más agresivo
 - Competidores más rápidos y agresivos
 
@@ -58,7 +65,7 @@ WISP Runner 2 convierte el trabajo diario de un técnico WISP en un juego arcade
 - **Alineación de antenas**  
   Mini-juego de azimuth/elevación con feedback de señal (dBm, barras de intensidad).
 - **Clima dinámico**  
-  Lluvia, viento, tormentas eléctricas y olas de calor impactan la señal.
+  Lluvia, viento, tormentas eléctricas y olas de calor afectan la velocidad, la subida, la señal o tus vidas.
 - **Competidores**  
   Vans de cable, cuadrillas de fibra y jammers de interferencia pelean por las azoteas.
 - **Progresión de carrera**  
@@ -75,10 +82,10 @@ WISP Runner 2 está diseñado para ser:
 - **Fácil de desplegar**
   - Un solo archivo `wisp_runner_2.html`.
   - Se puede hostear en cualquier web estática.
-  - Funciona offline una vez cargado.
+  - Funciona sin conexión: no carga nada de la red.
 
 - **Ideal para stands en eventos**
-  - Se puede poner en modo “kiosk” (demo) para pantallas de stands.
+  - Modo “kiosk” (demo) para pantallas de stands: **planeado, aún no existe** (ver roadmap).
   - Loop de juego corto (sesiones de 3–5 minutos).
   - Excelente para:
     - WISPA
@@ -86,7 +93,7 @@ WISP Runner 2 está diseñado para ser:
     - ABRINT
     - Eventos regionales WISP
 
-- **Personalizable para tu ISP** (v2+)
+- **Personalizable para tu ISP** (**planeado, aún no existe**; ver roadmap)
   - Colores y branding configurables.
   - Mensajes de “Powered by <tu ISP>”.
   - Hooks opcionales de telemetría.
@@ -170,6 +177,7 @@ WISP Runner 2 ya es totalmente jugable, pero el foco de la versión 2.0 es dejar
 - **Web Audio API** (audio sintetizado, sin archivos externos)
 - Funciona en cualquier navegador moderno de escritorio
 - Sin dependencias ni build-step
+- Autoprueba (solo Node, sin instalar nada): `node selfcheck.js` juega los 30 niveles con un bot
 
 ---
 
@@ -184,7 +192,7 @@ WISP Runner 2 fue creado como un homenaje a la industria WISP y sus comunidades:
 Si eres parte de un WISP o asociación y quieres:
 - Integrar el juego en tu sitio web,
 - Usarlo en un stand de feria,
-- O personalizarlo con tu branding,
+- O proponer la personalización con tu branding (planeada),
 
 puedes abrir un issue en este repo o contactar a los maintainers.
 
