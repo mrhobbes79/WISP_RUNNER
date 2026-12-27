@@ -6,12 +6,12 @@
 <title>WISP Runner 2 — Build the Network</title>
 <style>
 *{margin:0;padding:0;box-sizing:border-box}
-body{background:#0D1117;display:flex;justify-content:center;align-items:center;min-height:100vh;font-family:'Nunito',sans-serif;overflow:hidden}
+body{background:#0D1117;display:flex;justify-content:center;align-items:center;height:100vh;font-family:'Nunito',sans-serif;overflow:hidden}
 #gameWrapper{position:relative}
 canvas{display:block;border-radius:8px;box-shadow:0 0 60px rgba(0,188,212,0.3)}
 #hud{position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none;font-family:'Nunito',sans-serif}
-#topBar{display:flex;justify-content:space-between;align-items:center;padding:8px 16px;background:linear-gradient(180deg,rgba(13,71,161,0.85) 0%,rgba(13,71,161,0) 100%);color:#fff;font-size:14px;font-weight:700}
-#bottomBar{position:absolute;bottom:0;width:100%;display:flex;justify-content:space-between;align-items:center;padding:8px 16px;background:linear-gradient(0deg,rgba(13,71,161,0.85) 0%,rgba(13,71,161,0) 100%);color:#fff;font-size:14px;font-weight:700}
+#topBar{display:flex;justify-content:space-between;align-items:center;padding:8px 16px;background:#0D47A1;color:#fff;font-size:14px;font-weight:700}
+#bottomBar{position:absolute;bottom:0;width:100%;display:flex;justify-content:space-between;align-items:center;padding:8px 16px;background:#0D47A1;color:#fff;font-size:14px;font-weight:700}
 .hud-section{display:flex;align-items:center;gap:10px}
 #alignPanel{position:absolute;right:16px;top:50%;transform:translateY(-50%);background:rgba(13,71,161,0.92);border:2px solid #00BCD4;border-radius:12px;padding:16px;font-family:'Space Mono',monospace;color:white;display:none;pointer-events:none;min-width:220px}
 #alignPanel h3{text-align:center;color:#00BCD4;margin-bottom:8px;font-size:13px}
@@ -134,19 +134,19 @@ const STRINGS = {
   press: ['Press ENTER / SPACE', 'Presiona ENTER / ESPACIO', 'Pressione ENTER / ESPAÇO'],
   install: ['Installations', 'Instalaciones', 'Instalações'],
   lockAntenna: ['SPACE to Lock', 'ESPACIO para Fijar', 'ESPAÇO para Fixar'],
-  climbPrompt: ['SPACE at green zones!', '¡ESPACIO en zonas verdes!', 'ESPAÇO nas zonas verdes!'],
+  climbPrompt: ['SPACE at the yellow zone!', '¡ESPACIO en la zona amarilla!', 'ESPAÇO na zona amarela!'],
   back: ['ESC: Back', 'ESC: Volver', 'ESC: Voltar'],
   paused: ['PAUSED', 'PAUSA', 'PAUSA'],
   instructions: ['INSTRUCTIONS', 'INSTRUCCIONES', 'INSTRUÇÕES'],
   instrMove: ['WASD / Arrows: Move technician', 'WASD / Flechas: Mover técnico', 'WASD / Setas: Mover técnico'],
   instrClimb: ['SPACE near building: Climb to rooftop', 'ESPACIO cerca de edificio: Subir al techo', 'ESPAÇO perto do prédio: Subir ao telhado'],
-  instrClimbTip: ['Hit SPACE at green zones to climb faster!', '¡Presiona ESPACIO en zonas verdes para subir más rápido!', 'Pressione ESPAÇO nas zonas verdes para subir mais rápido!'],
+  instrClimbTip: ['Hit SPACE at the yellow zone to climb faster!', '¡Presiona ESPACIO en la zona amarilla para subir más rápido!', 'Pressione ESPAÇO na zona amarela para subir mais rápido!'],
   instrAlign: ['Arrows: Adjust azimuth & elevation', 'Flechas: Ajustar azimuth y elevación', 'Setas: Ajustar azimute e elevação'],
   instrLock: ['SPACE: Lock antenna when signal is strong', 'ESPACIO: Fijar antena cuando la señal es fuerte', 'ESPAÇO: Fixar antena quando o sinal é forte'],
   instrSignal: ['-65 dBm or better = EXCELLENT (x2 points)', '-65 dBm o mejor = EXCELENTE (x2 puntos)', '-65 dBm ou melhor = EXCELENTE (x2 pontos)'],
-  instrWeather: ['Rain/Wind affect climbing & alignment', 'Lluvia/Viento afectan escalada y alineación', 'Chuva/Vento afetam escalada e alinhamento'],
+  instrWeather: ['Rain/Wind affect climbing & alignment. Lightning on a roof costs ♥', 'Lluvia/Viento afectan escalada y alineación. Un rayo en el techo quita ♥', 'Chuva/Vento afetam escalada e alinhamento. Raio no telhado tira ♥'],
   instrComp: ['Competitors race you to install points!', '¡Competidores compiten por puntos de instalación!', 'Competidores disputam pontos de instalação!'],
-  instrPause: ['P / ESC: Pause game', 'P / ESC: Pausar juego', 'P / ESC: Pausar jogo'],
+  instrPause: ['P / ESC: Pause game  |  L: Language', 'P / ESC: Pausar juego  |  L: Idioma', 'P / ESC: Pausar jogo  |  L: Idioma'],
   instrHelp: ['H: Show/hide instructions', 'H: Mostrar/ocultar instrucciones', 'H: Mostrar/ocultar instruções'],
   instrRotate: ['Q / E: Rotate camera view', 'Q / E: Girar vista de cámara', 'Q / E: Girar vista da câmera'],
   instrNego: ['SPACE on red flag: Negotiate to win client back', 'ESPACIO en bandera roja: Negociar para recuperar cliente', 'ESPAÇO na bandeira vermelha: Negociar para recuperar cliente'],
@@ -162,6 +162,34 @@ const STRINGS = {
   storm: ['LIGHTNING STORM! Stay on the ground', '¡TORMENTA ELÉCTRICA! No subas', 'TEMPESTADE! Fique no chão'],
   lightningHit: ['LIGHTNING! -1 ♥ -200', '¡RAYO! -1 ♥ -200', 'RAIO! -1 ♥ -200'],
   timeUp: ["TIME'S UP! -1 ♥", '¡SE ACABÓ EL TIEMPO! -1 ♥', 'ACABOU O TEMPO! -1 ♥'],
+  climbHint: ['SPACE: Climb', 'ESPACIO: Subir', 'ESPAÇO: Subir'],
+  climbing: ['CLIMBING!', '¡SUBIENDO!', 'SUBINDO!'],
+  alignTitle: ['ANTENNA ALIGNMENT', 'ALINEACIÓN DE ANTENA', 'ALINHAMENTO DE ANTENA'],
+  azimuth: ['Azimuth', 'Azimut', 'Azimute'],
+  elevation: ['Elevation', 'Elevación', 'Elevação'],
+  signalStrength: ['Signal strength', 'Intensidad de señal', 'Intensidade do sinal'],
+  target: ['TARGET: -65 dBm or better', 'META: -65 dBm o mejor', 'META: -65 dBm ou melhor'],
+  windWarn: ['WIND INTERFERENCE', 'INTERFERENCIA POR VIENTO', 'INTERFERÊNCIA DO VENTO'],
+  qExcellent: ['EXCELLENT', 'EXCELENTE', 'EXCELENTE'],
+  qGood: ['GOOD', 'BUENA', 'BOM'],
+  qWeak: ['WEAK', 'DÉBIL', 'FRACO'],
+  points: ['points', 'puntos', 'pontos'],
+  signalGuide: ['SIGNAL QUALITY GUIDE', 'GUÍA DE CALIDAD DE SEÑAL', 'GUIA DE QUALIDADE DO SINAL'],
+  low: ['LOW', 'BAJA', 'BAIXA'],
+  high: ['HIGH', 'ALTA', 'ALTA'],
+  deal: ['DEAL!', '¡TRATO!', 'FECHADO!'],
+  selectCity: ['SELECT CITY', 'ELIGE CIUDAD', 'ESCOLHA A CIDADE'],
+  weatherBonus: ['WEATHER BONUS!', '¡BONO POR CLIMA!', 'BÔNUS DE CLIMA!'],
+  rfWizard: ['RF WIZARD!', '¡MAGO DE RF!', 'MAGO DE RF!'],
+  levelUp: ['LEVEL UP!', '¡SUBES DE NIVEL!', 'SUBIU DE NÍVEL!'],
+  clientRecovered: ['CLIENT RECOVERED!', '¡CLIENTE RECUPERADO!', 'CLIENTE RECUPERADO!'],
+  negoFailed: ['NEGOTIATION FAILED', 'NEGOCIACIÓN FALLIDA', 'NEGOCIAÇÃO FALHOU'],
+  competitorHit: ['COMPETITOR!', '¡COMPETIDOR!', 'CONCORRENTE!'],
+  allExcellent: ['ALL EXCELLENT LINKS!', '¡TODOS LOS ENLACES EXCELENTES!', 'TODOS OS ENLACES EXCELENTES!'],
+  gameComplete: ['GAME COMPLETE!', '¡JUEGO COMPLETADO!', 'JOGO COMPLETO!'],
+  CABLE_VAN: ['Cable van', 'La van de cable', 'A van de cabo'],
+  FIBER_CREW: ['Fiber crew', 'La cuadrilla de fibra', 'A equipe de fibra'],
+  JAMMER: ['The jammer', 'El jammer', 'O jammer'],
   copyright: ['© 2026 WISP Runner | Made with love for WISPA, WISPMX & ABRINT',
               '© 2026 WISP Runner | Hecho con amor para WISPA, WISPMX & ABRINT',
               '© 2026 WISP Runner | Feito com amor para WISPA, WISPMX & ABRINT'],
@@ -866,12 +894,12 @@ function updateAlignment() {
     // Weather bonus
     if (G.weather === 'rain' || G.weather === 'lightning') {
       G.score += 300;
-      addNotification('+300 WEATHER BONUS!', '#FFD600', CW/2, CH/3);
+      addNotification('+300 ' + T('weatherBonus'), '#FFD600', CW/2, CH/3);
     }
 
     // Consecutive excellent check
     if (G.consecutiveExcellent >= 5) {
-      addNotification('RF WIZARD!', '#7C4DFF', CW/2, CH/2 - 40);
+      addNotification(T('rfWizard'), '#7C4DFF', CW/2, CH/2 - 40);
       G.score += 2000;
     }
 
@@ -894,7 +922,7 @@ function updateAlignment() {
     G.careerXP += points;
     while (G.careerXP >= G.careerLevel * 500 && G.careerLevel < 30) {
       G.careerLevel++;
-      addNotification('LEVEL UP! ' + getCareerTitle(), '#00BCD4', CW/2, CH/2);
+      addNotification(T('levelUp') + ' ' + getCareerTitle(), '#00BCD4', CW/2, CH/2);
       sfx('levelClear');
     }
 
@@ -910,19 +938,19 @@ function renderAlignPanel() {
 
   const sigPct = Math.max(0, Math.min(100, (align.signal + 100) * 2));
   const sigColor = align.signal >= -65 ? '#00E676' : align.signal >= -75 ? '#FFD600' : '#FF1744';
-  const sigLabel = align.signal >= -65 ? 'EXCELLENT' : align.signal >= -75 ? 'GOOD' : 'WEAK';
+  const sigLabel = align.signal >= -65 ? T('qExcellent') : align.signal >= -75 ? T('qGood') : T('qWeak');
 
   panel.innerHTML = `
-    <h3>ANTENNA ALIGNMENT v2.3</h3>
-    <div class="align-row"><span>Azimuth:</span><span>← ${Math.round(align.azimuth)}° →</span></div>
-    <div class="align-row"><span>Elevation:</span><span>↑ ${align.elevation > 0 ? '+' : ''}${Math.round(align.elevation)}° ↓</span></div>
+    <h3>${T('alignTitle')}</h3>
+    <div class="align-row"><span>${T('azimuth')}:</span><span>← ${Math.round(align.azimuth)}° →</span></div>
+    <div class="align-row"><span>${T('elevation')}:</span><span>↑ ${align.elevation > 0 ? '+' : ''}${Math.round(align.elevation)}° ↓</span></div>
     <hr style="border-color:#00BCD4;margin:8px 0">
-    <div style="font-size:11px;color:#90A4AE">Signal Strength:</div>
+    <div style="font-size:11px;color:#90A4AE">${T('signalStrength')}:</div>
     <div class="signal-bar"><div class="signal-fill" style="width:${sigPct}%;background:${sigColor}"></div></div>
     <div class="signal-label" style="color:${sigColor}">${Math.round(align.signal)} dBm [${sigLabel}]</div>
-    <div style="font-size:10px;color:#90A4AE;margin-top:4px">TARGET: -65 dBm or better</div>
+    <div style="font-size:10px;color:#90A4AE;margin-top:4px">${T('target')}</div>
     <div style="text-align:center;margin-top:8px;color:#00BCD4;font-size:12px">${T('lockAntenna')}</div>
-    ${G.weather === 'wind' ? '<div style="color:#FF9800;font-size:10px;margin-top:4px">⚠ WIND INTERFERENCE</div>' : ''}
+    ${G.weather === 'wind' ? `<div style="color:#FF9800;font-size:10px;margin-top:4px">⚠ ${T('windWarn')}</div>` : ''}
   `;
 }
 
@@ -1017,7 +1045,7 @@ function drawClimbUI(ctx) {
   ctx.fillStyle = '#00BCD4';
   ctx.font = 'bold 16px Nunito, sans-serif';
   ctx.textAlign = 'center';
-  ctx.fillText('CLIMBING!', CW/2, barY - 10);
+  ctx.fillText(T('climbing'), CW/2, barY - 10);
   ctx.fillStyle = '#90A4AE';
   ctx.font = '11px Space Mono, monospace';
   ctx.fillText(T('climbPrompt'), CW/2, barY + 5);
@@ -1122,14 +1150,14 @@ function updateNegotiation() {
       sfx('excellent');
       G.score += 500;
       G.competitorsDefeated++;
-      addNotification('+500 CLIENT RECOVERED!', '#00E676', CW/2, CH/3);
+      addNotification('+500 ' + T('clientRecovered'), '#00E676', CW/2, CH/3);
     } else if (negotiate.attempts >= negotiate.maxAttempts) {
       // All attempts used — failed
       negotiate.won = false;
       negotiate.phase = 'result';
       negotiate.resultTimer = 1.5;
       sfx('weak');
-      addNotification('NEGOTIATION FAILED', '#FF1744', CW/2, CH/3);
+      addNotification(T('negoFailed'), '#FF1744', CW/2, CH/3);
     } else {
       // Miss but more attempts
       sfx('competitor');
@@ -1164,7 +1192,7 @@ function drawNegotiationUI(ctx) {
   // Competitor label
   ctx.fillStyle = '#FF9800';
   ctx.font = '13px Nunito, sans-serif';
-  const compName = negotiate.point.takenByCompetitor || 'COMPETITOR';
+  const compName = T(negotiate.point.takenByCompetitor);
   const msgs = [
     `${compName} took this client. Win them back!`,
     `${compName} tomó este cliente. ¡Recupéralo!`,
@@ -1188,16 +1216,16 @@ function drawNegotiationUI(ctx) {
     ctx.strokeRect(ssX, barY, ssW, barH);
 
     // Labels
-    ctx.font = '9px Space Mono, monospace';
-    ctx.fillStyle = '#FF1744';
+    ctx.font = 'bold 12px Nunito, sans-serif';
+    ctx.fillStyle = '#FFF';
     ctx.textAlign = 'left';
-    ctx.fillText('LOW', barX, barY - 4);
+    ctx.fillText(T('low'), barX, barY - 4);
     ctx.fillStyle = '#00E676';
     ctx.textAlign = 'center';
-    ctx.fillText('DEAL!', ssX + ssW/2, barY - 4);
-    ctx.fillStyle = '#FF1744';
+    ctx.fillText(T('deal'), ssX + ssW/2, barY - 4);
+    ctx.fillStyle = '#FFF';
     ctx.textAlign = 'right';
-    ctx.fillText('HIGH', barX + barW, barY - 4);
+    ctx.fillText(T('high'), barX + barW, barY - 4);
 
     // Moving cursor
     const curX = barX + (negotiate.cursor / 100) * barW;
@@ -1252,10 +1280,10 @@ function drawNegotiationUI(ctx) {
   }
 
   // ESC to cancel
-  ctx.fillStyle = '#546E7A';
-  ctx.font = '11px Nunito, sans-serif';
+  ctx.fillStyle = '#B0BEC5';
+  ctx.font = '12px Nunito, sans-serif';
   ctx.textAlign = 'center';
-  ctx.fillText('ESC: ' + T('back'), CW/2, by + bh - 10);
+  ctx.fillText(T('back'), CW/2, by + bh - 10);
 }
 
 // ── MODULE 10: OBSTACLES ──
@@ -1392,7 +1420,7 @@ function updateCompetitors() {
         comp.targetPt.negotiateTimer = 0;
         comp.active = false;
         G.score = Math.max(0, G.score - 100);
-        addNotification('-100 COMPETITOR!', '#FF1744',
+        addNotification('-100 ' + T('competitorHit'), '#FF1744',
           isoToScreen(comp.targetPt.x, comp.targetPt.y).sx,
           isoToScreen(comp.targetPt.x, comp.targetPt.y).sy);
         sfx('penalty');
@@ -1561,6 +1589,7 @@ function startLevel(cityIdx, levelInCity) {
 }
 
 function levelComplete() {
+  G.notifications = []; // leftovers would float over the title
   G.state = STATES.LEVEL_CLEAR;
   G.levelClearTimer = 4;
   stopBGM();
@@ -1574,10 +1603,10 @@ function levelComplete() {
   const allExcellent = G.signalArcs.every(a => a.quality === 'excellent');
   if (allExcellent && G.signalArcs.length > 0) {
     G.score += 3000;
-    addNotification('+3000 ALL EXCELLENT!', '#00E676', CW/2, CH/3);
+    addNotification('+3000 ' + T('allExcellent'), '#00E676', CW/2, CH/3 - 20);
   }
 
-  addNotification(`+${2000 + timeBonus} ${T('levelClear')}`, '#00E676', CW/2, CH/2);
+  addNotification(`+${2000 + timeBonus} ${T('levelClear')}`, '#00E676', CW/2, CH - 40);
 
   // Unlock next city
   const cityLevels = CITY_DATA[G.cityIdx].levels;
@@ -2196,7 +2225,7 @@ function drawMinimap() {
 
   // Install points
   G.installPoints.forEach(pt => {
-    mc.fillStyle = pt.done ? '#00E676' : '#FFD600';
+    mc.fillStyle = pt.done ? '#37474F' : pt.takenByCompetitor ? '#FF1744' : '#00E676'; // same colors as the map markers
     mc.beginPath();
     mc.arc(ox + pt.x * scale + scale/2, oy + pt.y * scale + scale/2, 3, 0, Math.PI * 2);
     mc.fill();
@@ -2230,22 +2259,23 @@ function updateHUD() {
   const hudBR = document.getElementById('hudBR');
 
   if (G.state === STATES.PLAYING || G.state === STATES.ALIGNING || G.state === STATES.CLIMBING || G.state === STATES.NEGOTIATING) {
+    document.getElementById('hud').style.display = 'block';
     const city = CITY_DATA[G.cityIdx];
-    const timerColor = G.timer < 10 ? '#FF1744' : G.timer < 20 ? '#FFD600' : '#FFF';
+    const timerColor = G.timer < 20 ? '#FFD600' : '#FFF';
     const timerBlink = G.timer < 10 && Math.sin(performance.now()/200) > 0 ? 'opacity:0.5' : '';
 
-    setHTML(hudLeft, `<span style="color:#FF6D00">🔧 ${getCareerTitle()}</span>`);
-    setHTML(hudCenter, `<span style="color:#00BCD4">${city.name[G.lang]}</span> <span>Lv.${G.level}</span> <span style="color:${timerColor};${timerBlink}">⏱ ${Math.floor(G.timer/60)}:${('0'+Math.floor(G.timer%60)).slice(-2)}</span> <span>📶 ${G.installed}/${G.required}</span>`);
+    setHTML(hudLeft, `<span>🔧 ${getCareerTitle()}</span>`);
+    setHTML(hudCenter, `<span>${city.name[G.lang]}</span> <span>Lv.${G.level}</span> <span style="color:${timerColor};${timerBlink}">⏱ ${Math.floor(G.timer/60)}:${('0'+Math.floor(G.timer%60)).slice(-2)}</span> <span>📶 ${G.installed}/${G.required}</span>`);
     const rotLabel = ['N','E','S','W'][G.rotation];
-    const weatherIcon = G.weather ? `<span style="color:#FF9800">${G.weather === 'rain' ? '🌧' : G.weather === 'wind' ? '💨' : G.weather === 'lightning' ? '⚡' : '🌡️'}</span> ` : '';
-    setHTML(hudRight, `${weatherIcon}<span style="color:#00BCD4;font-size:11px">🔄${rotLabel}</span>`);
+    const weatherIcon = G.weather ? `<span>${G.weather === 'rain' ? '🌧' : G.weather === 'wind' ? '💨' : G.weather === 'lightning' ? '⚡' : '🌡️'}</span> ` : '';
+    setHTML(hudRight, `${weatherIcon}<span>🔄${rotLabel}</span>`);
 
     let hearts = '';
     for (let i = 0; i < 3; i++) hearts += i < G.lives ? '♥' : '♡';
-    setHTML(hudBL, `<span style="color:#FF1744;font-size:18px">${hearts}</span> <span>${T('score')}: ${G.score.toLocaleString()}</span>`);
+    setHTML(hudBL, `<span style="font-size:18px">${hearts}</span> <span>${T('score')}: ${G.score.toLocaleString()}</span>`);
     setHTML(hudBR, `<span>★ HI: ${G.hiScore.toLocaleString()}</span> <span style="cursor:pointer;pointer-events:auto" onclick="toggleLang()">[${['EN','ES','PT'][G.lang]}]</span>`);
   } else {
-    [hudLeft, hudCenter, hudRight, hudBL, hudBR].forEach(el => setHTML(el, ''));
+    document.getElementById('hud').style.display = 'none';
   }
 }
 
@@ -2344,8 +2374,8 @@ function drawTitleScreen(ctx) {
   // Antenna icon in title
   ctx.fillStyle = '#00BCD4';
   ctx.font = '36px sans-serif';
-  ctx.fillText('📡', CW/2 - 200, 140);
-  ctx.fillText('🗼', CW/2 + 200, 140);
+  ctx.fillText('📡', CW/2 - 220, 140);
+  ctx.fillText('🗼', CW/2 + 220, 140);
 
   // Subtitle
   ctx.fillStyle = '#00BCD4';
@@ -2375,23 +2405,23 @@ function drawTitleScreen(ctx) {
   const langs = ['🇺🇸 EN', '🇲🇽 ES', '🇧🇷 PT'];
   ctx.font = '14px Nunito, sans-serif';
   langs.forEach((l, i) => {
-    ctx.fillStyle = G.lang === i ? '#00BCD4' : '#546E7A';
-    ctx.fillText(l, CW/2 - 60 + i * 60, CH - 60);
+    ctx.fillStyle = G.lang === i ? '#00BCD4' : '#B0BEC5';
+    ctx.fillText(l, CW/2 - 60 + i * 60, CH - 23);
   });
 
   // Copyright
-  ctx.fillStyle = '#455A64';
+  ctx.fillStyle = '#B0BEC5';
   ctx.font = '11px Nunito, sans-serif';
-  ctx.fillText(T('copyright'), CW/2, CH - 20);
+  ctx.fillText(T('copyright'), CW/2, CH - 6);
 
   // Press prompt
   ctx.fillStyle = `rgba(255,255,255,${0.5 + Math.sin(t * 3) * 0.3})`;
   ctx.font = '13px Nunito, sans-serif';
-  ctx.fillText(T('press'), CW/2, CH - 80);
+  ctx.fillText(T('press'), CW/2, 494);
 }
 
 function drawConfirmNew(ctx) {
-  ctx.fillStyle = 'rgba(0,0,0,0.75)';
+  ctx.fillStyle = '#0D1117';
   ctx.fillRect(0, 0, CW, CH);
   ctx.textAlign = 'center';
   ctx.fillStyle = '#FFF';
@@ -2409,7 +2439,7 @@ function drawConfirmNew(ctx) {
 }
 
 function drawCredits(ctx) {
-  ctx.fillStyle = 'rgba(0,0,0,0.85)';
+  ctx.fillStyle = '#0D1117';
   ctx.fillRect(0, 0, CW, CH);
   ctx.textAlign = 'center';
   ctx.fillStyle = '#00BCD4';
@@ -2444,7 +2474,7 @@ function drawCitySelect(ctx) {
   ctx.textAlign = 'center';
   ctx.fillStyle = '#FFF';
   ctx.font = 'bold 28px Nunito, sans-serif';
-  ctx.fillText('SELECT CITY', CW/2, 45);
+  ctx.fillText(T('selectCity'), CW/2, 45);
 
   // City nodes on map
   const positions = [
@@ -2554,7 +2584,7 @@ function drawLevelClear(ctx) {
   if (allExcellent) {
     ctx.fillStyle = '#FFD600';
     ctx.font = 'bold 18px Nunito, sans-serif';
-    ctx.fillText('★ ALL EXCELLENT LINKS! ★', CW/2, CH/2 + 55);
+    ctx.fillText(`★ ${T('allExcellent')} ★`, CW/2, CH/2 + 55);
   }
 
   // Show what's next
@@ -2570,7 +2600,7 @@ function drawLevelClear(ctx) {
     ctx.fillText(`★ ${nextCity.name[G.lang]} ${['UNLOCKED!','¡DESBLOQUEADA!','DESBLOQUEADA!'][G.lang]}`, CW/2, CH/2 + 85);
   } else {
     ctx.fillStyle = '#FFD600';
-    ctx.fillText('★ GAME COMPLETE! ★', CW/2, CH/2 + 85);
+    ctx.fillText(`★ ${T('gameComplete')} ★`, CW/2, CH/2 + 85);
   }
 
   ctx.fillStyle = `rgba(255,255,255,${0.5 + Math.sin(performance.now()/300) * 0.3})`;
@@ -2611,8 +2641,8 @@ function drawInstructions(ctx) {
   // Decorative antenna
   ctx.fillStyle = '#00BCD4';
   ctx.font = '28px sans-serif';
-  ctx.fillText('📡', CW/2 - 140, 60);
-  ctx.fillText('🗼', CW/2 + 140, 60);
+  ctx.fillText('📡', CW/2 - 170, 60);
+  ctx.fillText('🗼', CW/2 + 170, 60);
 
   // Instruction lines
   const lines = [
@@ -2658,15 +2688,15 @@ function drawInstructions(ctx) {
 
   ctx.font = 'bold 12px Space Mono, monospace';
   ctx.fillStyle = '#00BCD4';
-  ctx.fillText('SIGNAL QUALITY GUIDE', CW/2, guideY + 12);
+  ctx.fillText(T('signalGuide'), CW/2, guideY + 12);
 
   ctx.font = '12px Space Mono, monospace';
   ctx.fillStyle = '#00E676';
-  ctx.fillText('-65 dBm+  →  EXCELLENT  →  x2 Points ⭐', CW/2, guideY + 30);
+  ctx.fillText(`-65 dBm+  →  ${T('qExcellent')}  →  x2 ${T('points')} ⭐`, CW/2, guideY + 30);
   ctx.fillStyle = '#FFD600';
-  ctx.fillText('-65 to -75 dBm  →  GOOD  →  x1 Points', CW/2, guideY + 45);
+  ctx.fillText(`-65 / -75 dBm  →  ${T('qGood')}  →  x1 ${T('points')}`, CW/2, guideY + 45);
   ctx.fillStyle = '#FF1744';
-  ctx.fillText('< -75 dBm  →  WEAK  →  x0.5 Points', CW/2, guideY + 60);
+  ctx.fillText(`< -75 dBm  →  ${T('qWeak')}  →  x0.5 ${T('points')}`, CW/2, guideY + 60);
 
   // Close hint
   ctx.fillStyle = `rgba(255,255,255,${0.5 + Math.sin(performance.now()/300) * 0.3})`;
@@ -2978,11 +3008,9 @@ function render() {
       drawTitleScreen(ctx);
       break;
     case STATES.CREDITS:
-      drawTitleScreen(ctx);
       drawCredits(ctx);
       break;
     case STATES.CONFIRM_NEW:
-      drawTitleScreen(ctx);
       drawConfirmNew(ctx);
       break;
     case STATES.CITY_SELECT:
@@ -3042,18 +3070,14 @@ function render() {
           if (dist < nearestDist) { nearestDist = dist; nearest = pt; }
           if (dist < 1.5) {
             const pos = isoToScreen(pt.x, pt.y, pt.floors);
-            if (pt.takenByCompetitor) {
-              ctx.fillStyle = `rgba(255,152,0,${0.6 + Math.sin(performance.now()/200)*0.3})`;
-              ctx.font = 'bold 11px Nunito, sans-serif';
-              ctx.textAlign = 'center';
-              const negoLabel = ['SPACE: Negotiate', 'ESPACIO: Negociar', 'ESPAÇO: Negociar'];
-              ctx.fillText(negoLabel[G.lang], pos.sx, pos.sy + 20);
-            } else {
-              ctx.fillStyle = `rgba(0,230,118,${0.6 + Math.sin(performance.now()/200)*0.3})`;
-              ctx.font = 'bold 12px Nunito, sans-serif';
-              ctx.textAlign = 'center';
-              ctx.fillText('SPACE ▲', pos.sx, pos.sy + 20);
-            }
+            const label = pt.takenByCompetitor ? ['SPACE: Negotiate', 'ESPACIO: Negociar', 'ESPAÇO: Negociar'][G.lang] : T('climbHint');
+            ctx.font = 'bold 14px Nunito, sans-serif';
+            ctx.textAlign = 'center';
+            const w = ctx.measureText(label).width + 16;
+            ctx.fillStyle = pt.takenByCompetitor ? '#B71C1C' : '#0D47A1';
+            ctx.fillRect(pos.sx - w/2, pos.sy + 6, w, 22);
+            ctx.fillStyle = '#FFF';
+            ctx.fillText(label, pos.sx, pos.sy + 22);
           }
         });
         // Waypoint arrow: when target is far and off-screen-ish, draw an arrow near the canvas edge
@@ -3141,7 +3165,15 @@ function gameLoop(timestamp) {
   requestAnimationFrame(gameLoop);
 }
 
+// Shrink the whole game (canvas + HUD) to fit small windows
+function fitToWindow() {
+  const k = Math.min(1, innerWidth / CW, innerHeight / CH);
+  document.getElementById('gameWrapper').style.transform = `scale(${k})`;
+}
+window.addEventListener('resize', fitToWindow);
+
 // ── INIT ──
+fitToWindow();
 loadGame();
 G.lastTime = performance.now();
 requestAnimationFrame(gameLoop);
