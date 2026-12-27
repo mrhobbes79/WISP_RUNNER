@@ -6,27 +6,27 @@ const html = fs.readFileSync(path.join(__dirname, 'wisp_runner_2.html'), 'utf8')
 const code = html.match(/<script>([\s\S]*)<\/script>/)[1];
 assert(!/https?:\/\//.test(html), 'the game must not load anything from the network');
 
-function boot({ save, blocked, seed = 1 } = {}) {
+function boot({ save, blocked, system = false, seed = 1 } = {}) {
   const on = {}, store = { wisprunner_save: save };
   const grad = { addColorStop() {} };
   const ctx2d = new Proxy({}, {
-    get: (t, k) => k in t ? t[k] : k === 'measureText' ? () => ({ width: 50 }) : /Gradient$/.test(k) ? () => grad : () => {},
+    get: (t, k) => k in t ? t[k] : k === 'measureText' ? () => ({ width: 50 }) : k === 'createImageData' ? (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }) : /Gradient$/.test(k) ? () => grad : () => {},
     set: (t, k, v) => { t[k] = v; return true; },
   });
   const els = {};
   const g = {
     console, setTimeout: () => 0, setInterval: () => 0, clearInterval() {}, innerWidth: 960, innerHeight: 640,
-    performance: { now: () => g.now }, now: 0,
+    performance: { now: () => g.now }, now: 0, matchMedia: () => ({ matches: system }),
     requestAnimationFrame: f => { g.raf = f; },
     addEventListener: (e, f) => { on[e] = f; },
-    document: { addEventListener: (e, f) => { on[e] = f; }, getElementById: id => els[id] ??= { style: {}, getContext: () => ctx2d } },
+    document: { addEventListener: (e, f) => { on[e] = f; }, getElementById: id => els[id] ??= { style: {}, getContext: () => ctx2d }, createElement: () => ({ style: {}, getContext: () => ctx2d }) },
     localStorage: { getItem: k => store[k] ?? null, setItem: (k, v) => { store[k] = v; } },
   };
   g.window = g;
   if (blocked) Object.defineProperty(g, 'localStorage', { get() { throw new Error('SecurityError'); } });
   vm.createContext(g);
   vm.runInContext(`{ let s = ${seed}; Math.random = () => (s = s * 48271 % 2147483647) / 2147483647; }`, g);
-  vm.runInContext(code + '\n;globalThis.x = { G, STATES, tech, align, climb, negotiate, isoToScreen };', g);
+  vm.runInContext(code + '\n;globalThis.x = { G, STATES, tech, align, climb, negotiate, isoToScreen, FX };', g);
   g.initAudio = () => {}; // no sound here
   const held = new Set();
   const game = {
@@ -110,7 +110,7 @@ for (const [hz, seed] of [[60, 1], [144, 7]]) {
 }
 
 // 2. Altered saves are repaired
-for (const save of ['{oops', '7', '{"cityStars":[-1],"lang":9}', '{"unlockedCities":7,"cityStars":"x","lang":1.5,"careerLevel":"a","hiScore":{}}', '{"cityStars":[9,null],"careerLevel":1e9,"careerXP":-4}']) {
+for (const save of ['{oops', '7', '{"fxReduced":"x"}', '{"cityStars":[-1],"lang":9}', '{"unlockedCities":7,"cityStars":"x","lang":1.5,"careerLevel":"a","hiScore":{}}', '{"cityStars":[9,null],"careerLevel":1e9,"careerXP":-4}']) {
   const b = boot({ save }), { G } = b;
   assert([0, 1, 2].includes(G.lang) && G.cityStars.length === 10 && G.cityStars.every(s => [0, 1, 2, 3].includes(s)) && G.unlockedCities[0] === true, save);
   assert(G.careerLevel >= 1 && G.careerLevel <= 30 && G.careerXP >= 0 && Number.isFinite(G.hiScore), save);
@@ -118,6 +118,15 @@ for (const save of ['{oops', '7', '{"cityStars":[-1],"lang":9}', '{"unlockedCiti
   assert.strictEqual(b.state, 'PLAYING', save);
 }
 console.log('ok  altered saves');
+
+// 2b. Reduced effects follow the system until the player chooses in the menu; the choice survives a reload
+for (const system of [false, true]) {
+  const b = boot({ system }); assert.strictEqual(b.FX.reduced, system);
+  b.press('ArrowRight'); assert.strictEqual(JSON.parse(b.store.wisprunner_save).fxReduced, null, 'other saves do not freeze it');
+  b.press('ArrowUp'); b.press('Enter'); assert.strictEqual(b.FX.reduced, !system);
+  assert.strictEqual(boot({ system, save: b.store.wisprunner_save }).FX.reduced, !system);
+}
+console.log('ok  reduced effects');
 
 // 3. New Game asks before erasing; finished levels can be replayed
 {
