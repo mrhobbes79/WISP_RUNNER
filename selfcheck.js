@@ -162,3 +162,27 @@ console.log('ok  altered saves');
   b.on.blur(); assert.strictEqual(b.state, 'PAUSED'); assert(!G.keys.ArrowDown);
   console.log('ok  pause and blur');
 }
+
+// 6. Arrows follow the screen at every camera angle
+{
+  const b = boot({ save: FULL }), { G, tech, isoToScreen } = b;
+  const want = { ArrowUp: [1, -1], ArrowRight: [1, 1], ArrowDown: [-1, 1], ArrowLeft: [-1, -1] };
+  for (let rot = 0; rot < 4; rot++) for (const key in want) {
+    b.g.startLevel(0, 0); G.rotation = rot; tech.x = tech.y = 5;
+    b.press(key);
+    const from = isoToScreen(5, 5), to = isoToScreen(tech.x, tech.y);
+    assert.deepStrictEqual([Math.sign(to.sx - from.sx), Math.sign(to.sy - from.sy)], want[key], `${key} at rotation ${rot}`);
+  }
+  console.log('ok  arrows at 4 rotations');
+}
+
+// 7. Typing MIMOSA on the title adds 5 dB
+{
+  const b = boot({ save: FULL }), { G, align } = b;
+  align.azimuth = align.targetAz + 20; align.elevation = align.targetEl;
+  const before = b.g.calcSignal();
+  for (const key of 'mimosa') { b.on.keydown({ key, code: 'Key' + key.toUpperCase(), preventDefault() {} }); b.frame(); b.up('Key' + key.toUpperCase()); }
+  assert.strictEqual(b.state, 'TITLE');
+  assert(Math.abs(b.g.calcSignal() - before - 5) < 1e-9);
+  console.log('ok  MIMOSA +5 dB');
+}
