@@ -1208,7 +1208,7 @@ function drawNotifications(ctx) {
 function drawLink(ctx, ax, ay, bx, by, my, color, t) {
   const mx = (ax + bx) / 2, n = Math.max(8, Math.hypot(bx - ax, by - ay) / 5 | 0);
   const at = k => [snap((1 - k) * (1 - k) * ax + 2 * k * (1 - k) * mx + k * k * bx), snap((1 - k) * (1 - k) * ay + 2 * k * (1 - k) * my + k * k * by)];
-  ctx.fillStyle = 'rgba(20,18,31,0.55)'; for (let i = 0; i <= n; i++) if (i % 3) { const [x, y] = at(i / n); ctx.fillRect(x - 2, y - 2, 8, 8); } // ink first: the link reads over any roof
+  ctx.fillStyle = C.ink; for (let i = 0; i <= n; i++) { const [x, y] = at(i / n); ctx.fillRect(x - 2, y - 2, 8, 8); } // ink first: the link reads over any roof
   ctx.fillStyle = color; for (let i = 0; i <= n; i++) if (i % 3) { const [x, y] = at(i / n); ctx.fillRect(x, y, 4, 4); }
   if (t !== null) { ctx.fillStyle = '#fff'; for (let i = 0; i < 3; i++) { const [x, y] = at((t * 0.5 + i / 3) % 1); ctx.fillRect(x - 2, y - 2, 8, 8); } } // packets on their way
 }
@@ -1216,7 +1216,7 @@ function drawSignalArcs(ctx) {
   const t = FX.reduced ? 0 : performance.now() / 1000;
   for (const arc of G.signalArcs) {
     const a = isoToScreen(arc.from.x, arc.from.y, arc.from.z), b = isoToScreen(arc.to.x, arc.to.y, arc.to.z), y0 = a.sy + 2, y1 = b.sy + TILE_H / 2 - 12;
-    drawLink(ctx, a.sx, y0, b.sx, y1, Math.min(y0, y1) - 30, arc.quality === 'excellent' ? '#00E676' : arc.quality === 'good' ? '#FFD600' : '#FF1744', t);
+    drawLink(ctx, a.sx, y0, b.sx, y1, Math.min(y0, y1) - 30, arc.quality === 'excellent' ? '#00E676' : arc.quality === 'good' ? '#FFD600' : '#FF7A66', t);
   }
 }
 
