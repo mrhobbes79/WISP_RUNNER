@@ -207,7 +207,7 @@ console.log('ok  reduced effects');
   for (const key of ['press', 'back', 'selectCity']) fits(key, 296);
   for (const key of ['alignTitle', 'signalStrength', 'lockAntenna']) fits(key, 276);
   CITY_DATA.forEach(c => c.name.forEach(n => assert(textWidth(n, { b: 1 }) <= 296, n)));
-  fits('levelClear', 580, { s: 2 }); fits('gameOver', 500, { s: 2 }); fits('allExcellent', 540); fits('copyright', 840); fits('eraseConfirm', 590); fits('climbPrompt', 344); fits('windWarn', 312); fits('locked', 200, { b: 1 }); fits('cleared', 200); fits('climbMiss', 200, { b: 1 }); for (const key of ['tooLow', 'tooHigh']) fits(key, 200, { b: 1 });
+  fits('levelClear', 580, { s: 2 }); fits('gameOver', 500, { s: 2 }); fits('allExcellent', 540); fits('copyright', 840); fits('eraseConfirm', 590); fits('climbPrompt', 344); fits('windWarn', 312); fits('target', 272); fits('locked', 200, { b: 1 }); fits('cleared', 200); fits('climbMiss', 200, { b: 1 }); for (const key of ['tooLow', 'tooHigh']) fits(key, 200, { b: 1 });
   console.log('ok  texts');
 }
 

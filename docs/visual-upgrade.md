@@ -129,7 +129,7 @@ Misma medida que en BAND//WIDTH: porcentaje del contorno que llega a 3:1.
 | Pista de ESPACIO | Una sola, sobre el punto en el que ESPACIO actúa (menos de 1.2 casillas). |
 | Rótulos | Buscan un hueco libre alrededor de la camioneta; si no hay, se omiten. La pista nunca se omite. |
 | Técnico | Línea clara entre dos de tinta y una flecha encima. Al alinear se dibuja en la azotea que subió, y la cámara la lleva a (330, 300). |
-| Camionetas | Color sin el tinte de la ciudad, para distinguirlas de noche, y franja de ese color en el rótulo. Si dos coinciden, cada una se dibuja a 12 px de su sitio. |
+| Camionetas | Color sin el tinte de la ciudad, para distinguirlas de noche, y franja de ese color en el rótulo. Si dos coinciden, cada una se dibuja a 20 px de su sitio. |
 | Corte | Quien está detrás o dentro de un edificio abre a sus pies un óvalo (72x52 px el técnico, 92x60 las camionetas) con la calle sin edificios, borde de tinta tramado y un aro en el suelo para el técnico. Se abre en 5 cuadros. |
 | Negociación fallida | 0.4 s quietos con la marca roja y "MUY BAJA" o "MUY ALTA"; después se mueve la zona. Mismas probabilidades y el reloj no corre. |
 | Avisos flotantes | Los resultados (enlace, negociación, nivel) se leen en su panel, sin duplicado flotante. |

@@ -146,7 +146,7 @@ const STRINGS = {
   azimuth: ['Azimuth', 'Azimut', 'Azimute'],
   elevation: ['Elevation', 'Elevación', 'Elevação'],
   signalStrength: ['Signal strength', 'Intensidad de señal', 'Intensidade do sinal'],
-  target: ['TARGET: -65 dBm or better', 'META: -65 dBm o mejor', 'META: -65 dBm ou melhor'],
+  target: ['GOAL: -65 dBm or better', 'META: -65 dBm o mejor', 'META: -65 dBm ou melhor'],
   windWarn: ['WIND INTERFERENCE', 'INTERFERENCIA POR VIENTO', 'INTERFERÊNCIA DO VENTO'],
   qExcellent: ['EXCELLENT', 'EXCELENTE', 'EXCELENTE'],
   qGood: ['GOOD', 'BUENA', 'BOM'],
@@ -784,7 +784,7 @@ function drawAlignPanel(ctx) {
     icon(ctx, 'lock', x + 36, dy + 284); say(ctx, T('locked'), cx + 10, dy + 291, { a: 'center', b: 1, c: '#ffffff' });
     say(ctx, `${T({ excellent: 'qExcellent', good: 'qGood', weak: 'qWeak' }[quality])} +${points}`, cx, dy + 316, { a: 'center', b: 1, c: edge });
   } else {
-    const goal = wrap(T('target'), w - 20); goal.forEach((l, i) => say(ctx, l, cx, dy + (goal.length > 1 ? 270 : 278) + i * 18, { a: 'center', c: C.soft }));
+    say(ctx, T('target'), cx, dy + 278, { a: 'center', c: C.soft });
     say(ctx, T('lockAntenna'), cx, dy + 308, { a: 'center', b: 1, c: C.cyan });
     say(ctx, T('back'), cx, dy + 328, { a: 'center', c: C.soft });
   }
@@ -1168,10 +1168,10 @@ function updateCompetitors() {
   });
 }
 
-// Where each active van is drawn: up to 12 px off its true place so that two at the same spot can be told apart
+// Where each active van is drawn: up to 20 px off its true place so that two at the same spot can be told apart
 function vansOnScreen() {
   const vans = G.competitors.filter(c => c.active).map(c => ({ c, q: isoToScreen(c.x, c.y) }));
-  vans.forEach((a, i) => vans.slice(i + 1).forEach(b => { const push = Math.max(0, 24 - Math.hypot(a.q.sx - b.q.sx, (a.q.sy - b.q.sy) * 2)) / 2; a.q.sx -= push; a.q.sy -= push / 2; b.q.sx += push; b.q.sy += push / 2; }));
+  vans.forEach((a, i) => vans.slice(i + 1).forEach(b => { const push = Math.max(0, 40 - Math.hypot(a.q.sx - b.q.sx, (a.q.sy - b.q.sy) * 2)) / 2; a.q.sx -= push; a.q.sy -= push / 2; b.q.sx += push; b.q.sy += push / 2; }));
   return vans;
 }
 function drawCutaways(ctx) { // before any sprite, so one window never erases another figure
