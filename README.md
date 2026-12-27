@@ -21,7 +21,7 @@ Está diseñado como una carta de amor a la industria de fixed wireless — y co
 ### Controles
 
 - **Flechas**: Mover al técnico
-- **Space**: Subir/bajar, instalar antena, interactuar
+- **Space**: Subir al techo, agarrarse en la zona amarilla, fijar la antena, negociar. La bajada es automática al fijar
 - **Q / E**: Rotar la cámara (las flechas siguen a la pantalla)
 - **H**: Mostrar ayuda en pantalla
 - **P / ESC**: Pausa (desde la pausa, **M** sale al menú). Al alinear una antena, ESC baja del techo
@@ -42,19 +42,21 @@ WISP Runner 2 recorre 10 ciudades reales, cada una con 3 niveles y retos distint
 
 1. Monterrey, México 🏔️ Cerro de la Silla · Faro del Comercio  
 2. Ciudad de México, México 🌆 Ángel de la Independencia  
-3. Guadalajara, México ⛪ Centro histórico y hubs tech  
+3. Guadalajara, México ⛪ Catedral · Minerva  
 4. Rio de Janeiro, Brasil 🗿 Cristo Redentor · playa y morros  
 5. São Paulo, Brasil 🏙️ Skyline denso  
-6. Dallas, Texas, USA 🗼 Reunion Tower · suburbios  
+6. Dallas, Texas, USA 🗼 Reunion Tower · puente Margaret Hunt Hill  
 7. Bogotá, Colombia ⛰️ Andes y altura  
 8. Buenos Aires, Argentina 🗽 Obelisco · La Boca  
 9. Miami, Florida, USA 🌴 Art Deco · palmeras  
 10. Grand Finale 🌎 Conecta toda la red
 
-Cada ciudad incrementa la dificultad con:
+La dificultad sube a lo largo del recorrido con:
 - Zonas de agarre y de negociación más estrechas
-- Clima más agresivo
-- Competidores más rápidos y agresivos
+- Más antenas por instalar y menos tiempo
+- Competidores más rápidos y numerosos
+
+El clima varía según la ciudad (no siempre va a peor); las tormentas eléctricas aparecen a partir de Dallas.
 
 ---
 
