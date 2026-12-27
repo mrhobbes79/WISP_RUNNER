@@ -53,7 +53,7 @@ const TILE_W = 64, TILE_H = 32, TILE_Z = 28;
 const ISO_OFFSET_X = CW / 2, ISO_OFFSET_Y = 160;
 
 const LANG = { EN: 0, ES: 1, PT: 2 };
-const STATES = { TITLE: 0, CITY_SELECT: 1, PLAYING: 2, ALIGNING: 3, CLIMBING: 4, LEVEL_CLEAR: 5, GAME_OVER: 6, PAUSED: 7, INSTRUCTIONS: 8, NEGOTIATING: 9 };
+const STATES = { TITLE: 0, CITY_SELECT: 1, PLAYING: 2, ALIGNING: 3, CLIMBING: 4, LEVEL_CLEAR: 5, GAME_OVER: 6, PAUSED: 7, INSTRUCTIONS: 8, NEGOTIATING: 9, CREDITS: 10, CONFIRM_NEW: 11 };
 
 const G = {
   state: STATES.TITLE,
@@ -93,11 +93,13 @@ const G = {
   flash: 0,
   unlockedCities: [true, false, false, false, false, false, false, false, false, false],
   cityStars: [0,0,0,0,0,0,0,0,0,0],
-  savedLevel: 0,
+  helpSeen: false,
   musicPlaying: false,
   sfxEnabled: true,
   titleSelection: 0,
   citySelection: 0,
+  levelSelection: 0,
+  confirmYes: false,
   easterEggBuffer: '',
   achievements: [],
   consecutiveExcellent: 0,
@@ -143,6 +145,12 @@ const STRINGS = {
   instrRotate: ['Q / E: Rotate camera view', 'Q / E: Girar vista de cámara', 'Q / E: Girar vista da câmera'],
   instrNego: ['SPACE on red flag: Negotiate to win client back', 'ESPACIO en bandera roja: Negociar para recuperar cliente', 'ESPAÇO na bandeira vermelha: Negociar para recuperar cliente'],
   instrGoal: ['Install all antennas before time runs out!', '¡Instala todas las antenas antes de que se acabe el tiempo!', 'Instale todas as antenas antes do tempo acabar!'],
+  eraseConfirm: ['Erase your progress and start over?', '¿Borrar tu progreso y empezar de nuevo?', 'Apagar seu progresso e começar de novo?'],
+  yes: ['YES', 'SÍ', 'SIM'],
+  no: ['NO', 'NO', 'NÃO'],
+  level: ['Level', 'Nivel', 'Nível'],
+  creditsBy: ['A Rigel Open Labs game', 'Un juego de Rigel Open Labs', 'Um jogo da Rigel Open Labs'],
+  creditsLicense: ['MIT License', 'Licencia MIT', 'Licença MIT'],
   copyright: ['© 2026 WISP Runner | Made with love for WISPA, WISPMX & ABRINT',
               '© 2026 WISP Runner | Hecho con amor para WISPA, WISPMX & ABRINT',
               '© 2026 WISP Runner | Feito com amor para WISPA, WISPMX & ABRINT'],
@@ -1571,7 +1579,7 @@ function saveGame() {
     careerXP: G.careerXP,
     unlockedCities: G.unlockedCities,
     cityStars: G.cityStars,
-    savedLevel: G.level,
+    helpSeen: G.helpSeen,
     lang: G.lang,
   };
   try { localStorage.setItem('wisprunner_save', JSON.stringify(data)); } catch(e) {} // storage blocked or full: play on without saving
@@ -1588,7 +1596,7 @@ function loadGame() {
       G.careerXP = int(data.careerXP, 0, Number.MAX_SAFE_INTEGER, 0);
       G.unlockedCities = CITY_DATA.map((_, i) => i === 0 || data.unlockedCities?.[i] === true);
       G.cityStars = CITY_DATA.map((_, i) => int(data.cityStars?.[i], 0, 3, 0));
-      G.savedLevel = int(data.savedLevel, 0, 30, 0);
+      G.helpSeen = data.helpSeen === true;
       G.lang = int(data.lang, 0, 2, LANG.ES);
     }
   } catch(e) {}
@@ -2304,8 +2312,8 @@ function drawTitleScreen(ctx) {
   ctx.fillText(T('subtitle'), CW/2, 175);
 
   // Menu options
-  const menuItems = [T('newGame'), G.savedLevel > 0 ? T('continueGame') : null, T('quickCity'), T('credits')].filter(Boolean);
-  menuItems.forEach((item, i) => {
+  titleItems().forEach((key, i) => {
+    const item = T(key);
     const y = 260 + i * 50;
     const selected = G.titleSelection === i;
     if (selected) {
@@ -2339,15 +2347,43 @@ function drawTitleScreen(ctx) {
   ctx.fillStyle = `rgba(255,255,255,${0.5 + Math.sin(t * 3) * 0.3})`;
   ctx.font = '13px Nunito, sans-serif';
   ctx.fillText(T('press'), CW/2, CH - 80);
+}
 
-  // Instructions hint — prominent flashing
-  const hAlpha = 0.6 + Math.sin(t * 2.5) * 0.4;
-  ctx.fillStyle = `rgba(0,188,212,${hAlpha})`;
-  ctx.font = 'bold 15px Nunito, sans-serif';
-  ctx.strokeStyle = 'rgba(0,0,0,0.5)';
-  ctx.lineWidth = 3;
-  ctx.strokeText('[ H ] ' + T('instructions'), CW/2, CH - 42);
-  ctx.fillText('[ H ] ' + T('instructions'), CW/2, CH - 42);
+function drawConfirmNew(ctx) {
+  ctx.fillStyle = 'rgba(0,0,0,0.75)';
+  ctx.fillRect(0, 0, CW, CH);
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#FFF';
+  ctx.font = 'bold 22px Nunito, sans-serif';
+  ctx.fillText(T('eraseConfirm'), CW/2, CH/2 - 30);
+  ['no', 'yes'].forEach((key, i) => {
+    const selected = G.confirmYes === (i === 1);
+    ctx.fillStyle = selected ? '#00BCD4' : '#B0BEC5';
+    ctx.font = 'bold 22px Nunito, sans-serif';
+    ctx.fillText((selected ? '▶ ' : '') + T(key), CW/2 + (i ? 80 : -80), CH/2 + 25);
+  });
+  ctx.fillStyle = '#B0BEC5';
+  ctx.font = '13px Nunito, sans-serif';
+  ctx.fillText('← →  |  ' + T('press') + '  |  ' + T('back'), CW/2, CH/2 + 75);
+}
+
+function drawCredits(ctx) {
+  ctx.fillStyle = 'rgba(0,0,0,0.85)';
+  ctx.fillRect(0, 0, CW, CH);
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#00BCD4';
+  ctx.font = 'bold 32px Nunito, sans-serif';
+  ctx.fillText(T('credits'), CW/2, CH/2 - 90);
+  ctx.fillStyle = '#FFF';
+  ctx.font = 'bold 20px Nunito, sans-serif';
+  ctx.fillText('WISP RUNNER 2', CW/2, CH/2 - 35);
+  ctx.font = '16px Nunito, sans-serif';
+  ctx.fillText(T('creditsBy'), CW/2, CH/2);
+  ctx.fillText(T('copyright'), CW/2, CH/2 + 30);
+  ctx.fillText(T('creditsLicense'), CW/2, CH/2 + 60);
+  ctx.fillStyle = '#B0BEC5';
+  ctx.font = '13px Nunito, sans-serif';
+  ctx.fillText(T('back'), CW/2, CH/2 + 120);
 }
 
 // ── MODULE 18: CITY SELECT ──
@@ -2424,27 +2460,29 @@ function drawCitySelect(ctx) {
         ctx.fillText('★'.repeat(Math.min(G.cityStars[i], 3)), p.x, p.y + 32);
       }
     }
-
-    // City name (show for selected or nearby)
-    if (selected && unlocked) {
-      ctx.fillStyle = '#FFF';
-      ctx.font = 'bold 16px Nunito, sans-serif';
-      ctx.fillText(city.name[G.lang], p.x, p.y - 30);
-      ctx.fillStyle = '#00BCD4';
-      ctx.font = '12px Nunito, sans-serif';
-      ctx.fillText(city.subtitle[G.lang], p.x, p.y - 14);
-
-      // Tip
-      ctx.fillStyle = '#FFD600';
-      ctx.font = '11px Nunito, sans-serif';
-      ctx.fillText(city.tip[G.lang], CW/2, CH - 50);
-    }
   });
 
+  // Selected city info, in a fixed spot so no node covers it
+  const sel = CITY_DATA[G.citySelection];
+  ctx.fillStyle = '#FFF';
+  ctx.font = 'bold 20px Nunito, sans-serif';
+  ctx.fillText(sel.name[G.lang], CW/2, 85);
+  ctx.fillStyle = '#00BCD4';
+  ctx.font = '14px Nunito, sans-serif';
+  ctx.fillText(sel.subtitle[G.lang], CW/2, 107);
+  const levelCount = Math.min(G.cityStars[G.citySelection], 2) + 1;
+  ctx.fillStyle = '#FFF';
+  ctx.font = 'bold 16px Nunito, sans-serif';
+  ctx.fillText(`${levelCount > 1 ? '↑↓ ' : ''}${T('level')} ${G.levelSelection + 1}/3`, CW/2, 135);
+
+  ctx.fillStyle = '#FFD600';
+  ctx.font = '13px Nunito, sans-serif';
+  ctx.fillText(sel.tip[G.lang], CW/2, CH - 45);
+
   // Instructions
-  ctx.fillStyle = '#78909C';
+  ctx.fillStyle = '#B0BEC5';
   ctx.font = '12px Nunito, sans-serif';
-  ctx.fillText('← → ' + T('press') + '  |  ' + T('back'), CW/2, CH - 20);
+  ctx.fillText('← →  |  ' + T('press') + '  |  ' + T('back'), CW/2, CH - 20);
 }
 
 // ── MODULE 19: LEVEL CLEAR / GAME OVER SCREENS ──
@@ -2592,7 +2630,7 @@ function drawInstructions(ctx) {
   // Close hint
   ctx.fillStyle = `rgba(255,255,255,${0.5 + Math.sin(performance.now()/300) * 0.3})`;
   ctx.font = '13px Nunito, sans-serif';
-  ctx.fillText('H / ESC / SPACE', CW/2, CH - 30);
+  ctx.fillText('H / ESC / ENTER', CW/2, CH - 30);
 
   ctx.fillStyle = '#455A64';
   ctx.font = '11px Nunito, sans-serif';
@@ -2631,7 +2669,7 @@ function update() {
           startLevel(G.cityIdx, nextLevelInCity);
         } else {
           // All city levels done — go to city select
-          G.state = STATES.CITY_SELECT;
+          openCitySelect(Math.min(G.cityIdx + 1, 9));
         }
       }
       break;
@@ -2648,20 +2686,62 @@ function update() {
       if (justPressed('KeyH')) { G.prevState = STATES.PAUSED; G.state = STATES.INSTRUCTIONS; }
       break;
     case STATES.INSTRUCTIONS:
-      if (justPressed('Escape') || justPressed('KeyH') || justPressed('Space')) {
+      if (justPressed('Escape') || justPressed('KeyH') || justPressed('Space') || justPressed('Enter')) {
         G.state = G.prevState || STATES.TITLE;
       }
       break;
     case STATES.NEGOTIATING:
       updateNegotiation();
       break;
+    case STATES.CREDITS:
+      if (justPressed('Escape') || justPressed('Enter') || justPressed('Space')) G.state = STATES.TITLE;
+      break;
+    case STATES.CONFIRM_NEW:
+      if (justPressed('ArrowLeft') || justPressed('ArrowRight')) { G.confirmYes = !G.confirmYes; sfx('menuMove'); }
+      if (justPressed('Escape')) G.state = STATES.TITLE;
+      else if (justPressed('Enter') || justPressed('Space')) {
+        if (G.confirmYes) newGame(); else G.state = STATES.TITLE;
+      }
+      break;
   }
   updateParticles();
 }
 
+function hasProgress() { return G.careerXP > 0 || G.cityStars.some(s => s > 0); }
+
+function titleItems() { // STRINGS keys, in menu order
+  return ['newGame', hasProgress() ? 'continueGame' : null, 'quickCity', 'instructions', 'credits'].filter(Boolean);
+}
+
+function openCitySelect(cityIdx) {
+  G.state = STATES.CITY_SELECT;
+  G.citySelection = cityIdx;
+  G.levelSelection = Math.min(G.cityStars[cityIdx], 2); // next pending level
+}
+
+// Start a level from a menu; the very first time, show the help before playing
+function playLevel(cityIdx, levelInCity) {
+  startLevel(cityIdx, levelInCity);
+  if (!G.helpSeen) {
+    G.helpSeen = true;
+    saveGame();
+    G.prevState = STATES.PLAYING;
+    G.state = STATES.INSTRUCTIONS;
+  }
+}
+
+function newGame() {
+  G.score = 0; G.lives = 3;
+  G.careerLevel = 1; G.careerXP = 0; G.consecutiveExcellent = 0;
+  G.unlockedCities = G.unlockedCities.map((_, i) => i === 0);
+  G.cityStars = G.cityStars.map(() => 0);
+  saveGame();
+  playLevel(0, 0);
+}
+
 function updateTitle() {
   G.titleAnim += G.dt;
-  const menuCount = G.savedLevel > 0 ? 4 : 3;
+  const menuCount = titleItems().length;
 
   if (justPressed('ArrowDown')) { G.titleSelection = (G.titleSelection + 1) % menuCount; sfx('menuMove'); }
   if (justPressed('ArrowUp')) { G.titleSelection = (G.titleSelection - 1 + menuCount) % menuCount; sfx('menuMove'); }
@@ -2675,22 +2755,23 @@ function updateTitle() {
   if (justPressed('Enter') || justPressed('Space')) {
     initAudio();
     sfx('select');
-    const items = ['new', G.savedLevel > 0 ? 'continue' : null, 'quick', 'credits'].filter(Boolean);
-    const action = items[G.titleSelection];
-    if (action === 'new') {
+    const action = titleItems()[G.titleSelection];
+    if (action === 'newGame') {
+      if (hasProgress()) { G.confirmYes = false; G.state = STATES.CONFIRM_NEW; }
+      else newGame();
+    } else if (action === 'continueGame') {
+      // Straight to the first pending level
       G.score = 0; G.lives = 3;
-      G.state = STATES.CITY_SELECT;
-      G.citySelection = 0;
-    } else if (action === 'continue') {
+      let c = G.cityStars.findIndex((stars, i) => G.unlockedCities[i] && stars < 3);
+      if (c < 0) c = 9;
+      playLevel(c, Math.min(G.cityStars[c], 2));
+    } else if (action === 'quickCity') {
       G.score = 0; G.lives = 3;
-      G.state = STATES.CITY_SELECT;
-      // Find the right city
-      for (let i = 0; i < CITY_DATA.length; i++) {
-        if (CITY_DATA[i].levels.includes(G.savedLevel)) { G.citySelection = i; break; }
-      }
-    } else if (action === 'quick') {
-      G.score = 0; G.lives = 3;
-      G.state = STATES.CITY_SELECT;
+      openCitySelect(G.unlockedCities[G.citySelection] ? G.citySelection : 0);
+    } else if (action === 'instructions') {
+      G.prevState = STATES.TITLE; G.state = STATES.INSTRUCTIONS;
+    } else {
+      G.state = STATES.CREDITS;
     }
   }
 }
@@ -2702,7 +2783,7 @@ function updateCitySelect() {
       const n = (G.citySelection + i) % 10;
       if (G.unlockedCities[n]) { next = n; break; }
     }
-    G.citySelection = next;
+    openCitySelect(next);
     sfx('menuMove');
   }
   if (justPressed('ArrowLeft')) {
@@ -2711,9 +2792,14 @@ function updateCitySelect() {
       const n = (G.citySelection - i + 10) % 10;
       if (G.unlockedCities[n]) { next = n; break; }
     }
-    G.citySelection = next;
+    openCitySelect(next);
     sfx('menuMove');
   }
+
+  // Any finished level can be replayed, plus the next pending one
+  const levelCount = Math.min(G.cityStars[G.citySelection], 2) + 1;
+  if (justPressed('ArrowUp')) { G.levelSelection = (G.levelSelection + 1) % levelCount; sfx('menuMove'); }
+  if (justPressed('ArrowDown')) { G.levelSelection = (G.levelSelection - 1 + levelCount) % levelCount; sfx('menuMove'); }
 
   if (justPressed('Escape')) {
     G.state = STATES.TITLE;
@@ -2722,11 +2808,7 @@ function updateCitySelect() {
 
   if ((justPressed('Enter') || justPressed('Space')) && G.unlockedCities[G.citySelection]) {
     sfx('select');
-    // Start at the next uncompleted level in this city
-    const completedLevels = G.cityStars[G.citySelection] || 0;
-    const maxLevels = CITY_DATA[G.citySelection].levels.length;
-    const startAt = Math.min(completedLevels, maxLevels - 1);
-    startLevel(G.citySelection, startAt);
+    playLevel(G.citySelection, G.levelSelection);
   }
 }
 
@@ -2837,6 +2919,14 @@ function render() {
   switch (G.state) {
     case STATES.TITLE:
       drawTitleScreen(ctx);
+      break;
+    case STATES.CREDITS:
+      drawTitleScreen(ctx);
+      drawCredits(ctx);
+      break;
+    case STATES.CONFIRM_NEW:
+      drawTitleScreen(ctx);
+      drawConfirmNew(ctx);
       break;
     case STATES.CITY_SELECT:
       drawCitySelect(ctx);
