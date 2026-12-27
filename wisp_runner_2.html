@@ -55,6 +55,9 @@ const ISO_OFFSET_X = CW / 2, ISO_OFFSET_Y = 160;
 const LANG = { EN: 0, ES: 1, PT: 2 };
 const STATES = { TITLE: 0, CITY_SELECT: 1, PLAYING: 2, ALIGNING: 3, CLIMBING: 4, LEVEL_CLEAR: 5, GAME_OVER: 6, PAUSED: 7, INSTRUCTIONS: 8, NEGOTIATING: 9, CREDITS: 10, CONFIRM_NEW: 11 };
 
+// States with a level in progress (can be paused, music plays)
+const ACTIVE_STATES = [STATES.PLAYING, STATES.ALIGNING, STATES.CLIMBING, STATES.NEGOTIATING];
+
 const G = {
   state: STATES.TITLE,
   lang: LANG.ES,
@@ -94,6 +97,9 @@ const G = {
   unlockedCities: [true, false, false, false, false, false, false, false, false, false],
   cityStars: [0,0,0,0,0,0,0,0,0,0],
   helpSeen: false,
+  weatherDelay: 0,    // seconds until the level's first weather
+  strikeGrace: 0,     // seconds until lightning can hurt
+  pausedState: 0,     // state to resume from pause
   musicPlaying: false,
   sfxEnabled: true,
   titleSelection: 0,
@@ -151,6 +157,11 @@ const STRINGS = {
   level: ['Level', 'Nivel', 'Nível'],
   creditsBy: ['A Rigel Open Labs game', 'Un juego de Rigel Open Labs', 'Um jogo da Rigel Open Labs'],
   creditsLicense: ['MIT License', 'Licencia MIT', 'Licença MIT'],
+  resume: ['ESC / P: Resume', 'ESC / P: Continuar', 'ESC / P: Continuar'],
+  quitMenu: ['M: Quit to menu', 'M: Salir al menú', 'M: Sair para o menu'],
+  storm: ['LIGHTNING STORM! Stay on the ground', '¡TORMENTA ELÉCTRICA! No subas', 'TEMPESTADE! Fique no chão'],
+  lightningHit: ['LIGHTNING! -1 ♥ -200', '¡RAYO! -1 ♥ -200', 'RAIO! -1 ♥ -200'],
+  timeUp: ["TIME'S UP! -1 ♥", '¡SE ACABÓ EL TIEMPO! -1 ♥', 'ACABOU O TEMPO! -1 ♥'],
   copyright: ['© 2026 WISP Runner | Made with love for WISPA, WISPMX & ABRINT',
               '© 2026 WISP Runner | Hecho con amor para WISPA, WISPMX & ABRINT',
               '© 2026 WISP Runner | Feito com amor para WISPA, WISPMX & ABRINT'],
@@ -583,7 +594,7 @@ function startBGM(cityIdx) {
 
   let noteIdx = 0;
   function scheduleNote() {
-    if (!audioCtx || bgmOscs.length === 0) return;
+    if (!audioCtx || bgmOscs.length === 0 || !ACTIVE_STATES.includes(G.state)) return; // silent in pause and help
     const freq = scale[noteIdx % scale.length];
     const osc = audioCtx.createOscillator();
     const gain = audioCtx.createGain();
@@ -640,8 +651,15 @@ document.addEventListener('keyup', e => { G.keys[e.code] = false; });
 
 // Auto-pause when window loses focus (prevents background-running during demo/recording)
 window.addEventListener('blur', () => {
-  if (G.state === STATES.PLAYING) G.state = STATES.PAUSED;
+  G.keys = {}; // the keyup will go to another window
+  G.keysJust = {};
+  if (ACTIVE_STATES.includes(G.state)) pauseGame();
 });
+
+function pauseGame() {
+  G.pausedState = G.state;
+  G.state = STATES.PAUSED;
+}
 
 function justPressed(code) {
   if (G.keysJust[code]) { G.keysJust[code] = false; return true; }
@@ -973,6 +991,8 @@ function updateClimb() {
     align.elevation = pt.optimalEl + Math.floor(Math.random() * 16) - 8;
     align.signal = -90;
     align.windOffset = 0;
+    align.locked = false;
+    align.completeTimer = undefined;
     sfx('lock');
   }
 }
@@ -1243,26 +1263,39 @@ function spawnWeather() {
   if (G.cityIdx === 0 || G.cityIdx === 5) types.push('heat');
   G.weather = types[Math.floor(Math.random() * types.length)];
   G.weatherTimer = 15 + Math.random() * 20;
+  if (G.weather === 'lightning') {
+    G.strikeGrace = 3; // time to finish or get down
+    addNotification(T('storm'), '#FFD600', CW/2, CH/3);
+  }
   if (G.weather === 'rain') sfx('rain');
   if (G.weather === 'wind') sfx('wind');
 }
 
 function updateWeather() {
-  if (!G.weather) return;
+  if (!G.weather) {
+    if (G.weatherDelay > 0) {
+      G.weatherDelay -= G.dt;
+      if (G.weatherDelay <= 0) spawnWeather();
+    } else if (Math.random() < 0.001) spawnWeather();
+    return;
+  }
   G.weatherTimer -= G.dt;
   if (G.weatherTimer <= 0) {
     G.weather = null;
   }
+  G.strikeGrace -= G.dt;
   // Lightning strike
   if (G.weather === 'lightning' && Math.random() < 0.003) {
     G.flash = 1;
     G.shakeTimer = 0.3;
     G.shakeIntensity = 6;
     sfx('thunder');
-    if (tech.z > 0) {
+    // Climbing or aligning on a roof = exposed. At most one heart per storm.
+    if (G.strikeGrace <= 0 && (G.state === STATES.CLIMBING || G.state === STATES.ALIGNING)) {
+      G.strikeGrace = Infinity;
       G.lives--;
       G.score = Math.max(0, G.score - 200);
-      addNotification('-200 LIGHTNING!', '#FF1744', CW/2, CH/3);
+      addNotification(T('lightningHit'), '#FF1744', CW/2, CH/3);
       sfx('penalty');
       if (G.lives <= 0) gameOver();
     }
@@ -1519,8 +1552,8 @@ function startLevel(cityIdx, levelInCity) {
   spawnCompetitors(currentMap);
   startBGM(cityIdx);
 
-  // Weather after delay
-  setTimeout(() => { if (G.state === STATES.PLAYING) spawnWeather(); }, 5000 + Math.random() * 10000);
+  // First weather after a delay, in game time
+  G.weatherDelay = 5 + Math.random() * 10;
 }
 
 function levelComplete() {
@@ -2643,7 +2676,9 @@ function update() {
   if (G.shakeTimer > 0) G.shakeTimer -= G.dt;
   if (G.flash > 0) G.flash -= G.dt * 4;
 
-  switch (G.state) {
+  // In PLAYING, ALIGNING and NEGOTIATING, ESC keeps its own meaning
+  if (ACTIVE_STATES.includes(G.state) && (justPressed('KeyP') || (G.state === STATES.CLIMBING && justPressed('Escape')))) pauseGame();
+  else switch (G.state) {
     case STATES.TITLE:
       updateTitle();
       break;
@@ -2654,9 +2689,11 @@ function update() {
       updatePlaying();
       break;
     case STATES.ALIGNING:
+      updateWeather();
       updateAlignment();
       break;
     case STATES.CLIMBING:
+      updateWeather();
       updateClimb();
       break;
     case STATES.LEVEL_CLEAR:
@@ -2682,7 +2719,14 @@ function update() {
       }
       break;
     case STATES.PAUSED:
-      if (justPressed('Escape') || justPressed('KeyP')) G.state = STATES.PLAYING;
+      if (justPressed('Escape') || justPressed('KeyP')) G.state = G.pausedState;
+      if (justPressed('KeyM')) {
+        stopBGM();
+        G.hiScore = Math.max(G.hiScore, G.score);
+        saveGame();
+        G.titleSelection = 0;
+        G.state = STATES.TITLE;
+      }
       if (justPressed('KeyH')) { G.prevState = STATES.PAUSED; G.state = STATES.INSTRUCTIONS; }
       break;
     case STATES.INSTRUCTIONS:
@@ -2817,7 +2861,12 @@ function updatePlaying() {
   G.timer -= G.dt;
   if (G.timer <= 0) {
     G.timer = 0;
-    gameOver();
+    G.lives--;
+    sfx('penalty');
+    if (G.lives <= 0) { gameOver(); return; }
+    // One heart, and retry the level
+    startLevel(G.cityIdx, G.levelInCity);
+    addNotification(T('timeUp'), '#FF1744', CW/2, CH/3);
     return;
   }
 
@@ -2829,8 +2878,8 @@ function updatePlaying() {
     return;
   }
   // Pause / Instructions
-  if (justPressed('Escape') || justPressed('KeyP')) {
-    G.state = STATES.PAUSED;
+  if (justPressed('Escape')) {
+    pauseGame();
     return;
   }
   if (justPressed('KeyH')) { G.prevState = STATES.PLAYING; G.state = STATES.INSTRUCTIONS; return; }
@@ -2841,7 +2890,6 @@ function updatePlaying() {
 
   // Weather
   updateWeather();
-  if (!G.weather && Math.random() < 0.001) spawnWeather();
 
   // Competitors
   updateCompetitors();
@@ -2973,7 +3021,8 @@ function render() {
         ctx.textAlign = 'center';
         ctx.fillText(T('paused'), CW/2, CH/2);
         ctx.font = '14px Nunito, sans-serif';
-        ctx.fillText('ESC / P', CW/2, CH/2 + 35);
+        ctx.fillText(T('resume'), CW/2, CH/2 + 35);
+        ctx.fillText(T('quitMenu'), CW/2, CH/2 + 58);
       }
       // Proximity hint + far-target waypoint arrow
       if (G.state === STATES.PLAYING && tech.z === 0) {
