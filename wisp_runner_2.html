@@ -13,7 +13,7 @@ canvas{display:block;border-radius:8px;box-shadow:0 0 60px rgba(0,188,212,0.3)}
 #topBar{display:flex;justify-content:space-between;align-items:center;padding:8px 16px;background:#0D47A1;color:#fff;font-size:14px;font-weight:700}
 #bottomBar{position:absolute;bottom:0;width:100%;display:flex;justify-content:space-between;align-items:center;padding:8px 16px;background:#0D47A1;color:#fff;font-size:14px;font-weight:700}
 .hud-section{display:flex;align-items:center;gap:10px}
-#alignPanel{position:absolute;right:16px;top:50%;transform:translateY(-50%);background:rgba(13,71,161,0.92);border:2px solid #00BCD4;border-radius:12px;padding:16px;font-family:'Space Mono',monospace;color:white;display:none;pointer-events:none;min-width:220px}
+#alignPanel{position:absolute;right:16px;top:50%;transform:translateY(-50%);background:#0D1117;border:2px solid #00BCD4;border-radius:12px;padding:16px;font-family:'Space Mono',monospace;color:white;display:none;pointer-events:none;min-width:220px}
 #alignPanel h3{text-align:center;color:#00BCD4;margin-bottom:8px;font-size:13px}
 .align-row{display:flex;justify-content:space-between;margin:4px 0;font-size:12px}
 .signal-bar{height:16px;background:#263238;border-radius:8px;margin:6px 0;overflow:hidden}
@@ -190,6 +190,11 @@ const STRINGS = {
   CABLE_VAN: ['Cable van', 'La van de cable', 'A van de cabo'],
   FIBER_CREW: ['Fiber crew', 'La cuadrilla de fibra', 'A equipe de fibra'],
   JAMMER: ['The jammer', 'El jammer', 'O jammer'],
+  eeWispa: ['WISPAPALOOZA MODE! +50% speed', '¡MODO WISPAPALOOZA! +50% de velocidad', 'MODO WISPAPALOOZA! +50% de velocidade'],
+  eeMimosa: ['MIMOSA A5x UNLOCKED! +5 dB', '¡MIMOSA A5x DESBLOQUEADA! +5 dB', 'MIMOSA A5x DESBLOQUEADA! +5 dB'],
+  vanCable: ['CABLE', 'CABLE', 'CABO'],
+  vanFiber: ['FIBER', 'FIBRA', 'FIBRA'],
+  vanJammer: ['JAM', 'RUIDO', 'RUÍDO'],
   copyright: ['© 2026 WISP Runner | Made with love for WISPA, WISPMX & ABRINT',
               '© 2026 WISP Runner | Hecho con amor para WISPA, WISPMX & ABRINT',
               '© 2026 WISP Runner | Feito com amor para WISPA, WISPMX & ABRINT'],
@@ -660,13 +665,13 @@ document.addEventListener('keydown', e => {
     G.easterEggBuffer += e.key.toUpperCase();
     if (G.easterEggBuffer.length > 20) G.easterEggBuffer = G.easterEggBuffer.slice(-20);
     if (G.easterEggBuffer.endsWith('WISPA')) {
-      addNotification('WISPAPALOOZA MODE! +50% Speed!', '#FFD600', CW/2, CH/2);
+      addNotification(T('eeWispa'), '#FFD600', CW/2, CH/2);
       sfx('excellent');
       G.eeWispaSpeed = 1.5;
       G.easterEggBuffer = '';
     }
     if (G.easterEggBuffer.endsWith('MIMOSA')) {
-      addNotification('MIMOSA A5x UNLOCKED! +5 dB', '#FFD600', CW/2, CH/2);
+      addNotification(T('eeMimosa'), '#FFD600', CW/2, CH/2);
       sfx('excellent');
       G.eeMimosaBoost = true;
       G.easterEggBuffer = '';
@@ -1038,8 +1043,8 @@ function drawClimbUI(ctx) {
   const barW = 30;
 
   // Background
-  ctx.fillStyle = 'rgba(0,0,0,0.7)';
-  ctx.fillRect(CW/2 - 120, 60, 240, CH - 120);
+  ctx.fillStyle = 'rgba(13,17,23,0.92)';
+  ctx.fillRect(CW/2 - 120, 46, 240, CH - 106);
 
   // Title
   ctx.fillStyle = '#00BCD4';
@@ -1443,7 +1448,7 @@ function drawCompetitors(ctx) {
     ctx.fillStyle = '#FFF';
     ctx.font = 'bold 6px Nunito, sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText(comp.type === 'CABLE_VAN' ? 'CABLE' : comp.type === 'FIBER_CREW' ? 'FIBER' : 'JAM', pos.sx, pos.sy + 2);
+    ctx.fillText(comp.type === 'CABLE_VAN' ? T('vanCable') : comp.type === 'FIBER_CREW' ? T('vanFiber') : T('vanJammer'), pos.sx, pos.sy + 2);
     // Warning indicator toward target
     if (comp.arriveTimer > 0) {
       ctx.fillStyle = '#FF1744';
@@ -2218,14 +2223,34 @@ function drawMinimap() {
   for (let x = 0; x < currentMap.size; x++) {
     for (let y = 0; y < currentMap.size; y++) {
       const tile = currentMap.map[x][y];
-      mc.fillStyle = tile.type === 'road' ? '#546E7A' : tile.type === 'building' ? '#90A4AE' : tile.type === 'tower' ? '#E53935' : '#2E7D32';
+      mc.fillStyle = tile.type === 'road' ? '#546E7A' : tile.type === 'building' ? '#90A4AE' : '#2E7D32';
       mc.fillRect(ox + x * scale, oy + y * scale, scale - 0.5, scale - 0.5);
+      if (tile.type === 'tower') { // white triangle
+        mc.fillStyle = '#FFF';
+        mc.beginPath();
+        mc.moveTo(ox + (x + 0.5) * scale, oy + y * scale);
+        mc.lineTo(ox + (x + 1) * scale, oy + (y + 1) * scale - 1);
+        mc.lineTo(ox + x * scale, oy + (y + 1) * scale - 1);
+        mc.fill();
+      }
     }
   }
 
   // Install points
   G.installPoints.forEach(pt => {
-    mc.fillStyle = pt.done ? '#37474F' : pt.takenByCompetitor ? '#FF1744' : '#00E676'; // same colors as the map markers
+    if (pt.takenByCompetitor && !pt.done) { // red X on black
+      const x = ox + pt.x * scale, y = oy + pt.y * scale;
+      mc.fillStyle = '#0D1117';
+      mc.fillRect(x - 0.5, y - 0.5, scale + 0.5, scale + 0.5);
+      mc.strokeStyle = '#FF1744';
+      mc.lineWidth = 2;
+      mc.beginPath();
+      mc.moveTo(x + 1, y + 1); mc.lineTo(x + scale - 1.5, y + scale - 1.5);
+      mc.moveTo(x + scale - 1.5, y + 1); mc.lineTo(x + 1, y + scale - 1.5);
+      mc.stroke();
+      return;
+    }
+    mc.fillStyle = pt.done ? '#37474F' : '#00E676';
     mc.beginPath();
     mc.arc(ox + pt.x * scale + scale/2, oy + pt.y * scale + scale/2, 3, 0, Math.PI * 2);
     mc.fill();
@@ -2237,11 +2262,13 @@ function drawMinimap() {
   mc.arc(ox + tech.x * scale + scale/2, oy + tech.y * scale + scale/2, 3, 0, Math.PI * 2);
   mc.fill();
 
-  // Competitors
+  // Competitors: yellow square with black edge
   G.competitors.forEach(c => {
     if (!c.active) return;
-    mc.fillStyle = '#FF1744';
-    mc.fillRect(ox + c.x * scale, oy + c.y * scale, 3, 3);
+    mc.fillStyle = '#0D1117';
+    mc.fillRect(ox + c.x * scale, oy + c.y * scale, 7, 7);
+    mc.fillStyle = '#FFD600';
+    mc.fillRect(ox + c.x * scale + 1, oy + c.y * scale + 1, 5, 5);
   });
 }
 
@@ -2478,13 +2505,13 @@ function drawCitySelect(ctx) {
 
   // City nodes on map
   const positions = [
-    {x:250,y:250}, {x:310,y:320}, {x:220,y:300}, // Mexico
-    {x:500,y:420}, {x:480,y:460}, // Brazil
+    {x:250,y:235}, {x:310,y:320}, {x:205,y:305}, // Mexico
+    {x:520,y:410}, {x:470,y:465}, // Brazil
     {x:450,y:200}, // Dallas
     {x:400,y:360}, // Bogota
-    {x:530,y:500}, // Buenos Aires
+    {x:545,y:500}, // Buenos Aires
     {x:550,y:250}, // Miami
-    {x:CW/2,y:560}, // Finale
+    {x:CW/2,y:542}, // Finale
   ];
 
   // Connection lines
