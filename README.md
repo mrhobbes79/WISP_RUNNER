@@ -206,4 +206,4 @@ MIT — Juega, comparte, fórralo con tu branding (con créditos), y úsalo en t
 
 ---
 
-_© 2026 WISP Runner 2 | Hecho con ❤️ para WISPA, WISPMX, ABRINT y toda la comunidad WISP._
+_© 2026 WISP Runner 2 | Hecho con ❤️ para la comunidad WISP._
