@@ -185,15 +185,18 @@ console.log('ok  reduced effects');
   console.log('ok  arrows at 4 rotations');
 }
 
-// 7. Typing MIMOSA on the title adds 5 dB
+// 7. Typing MICHELADA on the title adds 5 dB without its H opening the help or its L changing the language
 {
   const b = boot({ save: FULL }), { G, align } = b;
   align.azimuth = align.targetAz + 20; align.elevation = align.targetEl;
   const before = b.g.calcSignal();
-  for (const key of 'mimosa') { b.on.keydown({ key, code: 'Key' + key.toUpperCase(), preventDefault() {} }); b.frame(); b.up('Key' + key.toUpperCase()); }
-  assert.strictEqual(b.state, 'TITLE');
+  for (const key of 'michelada') { b.on.keydown({ key, code: 'Key' + key.toUpperCase(), preventDefault() {} }); b.frame(); b.up('Key' + key.toUpperCase()); }
+  assert.deepStrictEqual([b.state, G.lang], ['TITLE', 0]);
   assert(Math.abs(b.g.calcSignal() - before - 5) < 1e-9);
-  console.log('ok  MIMOSA +5 dB');
+  assert.deepStrictEqual([...G.notifications].map(n => n.text), [b.STRINGS.eeMichelada[0]]);
+  b.press('KeyL'); assert.strictEqual(G.lang, 1, 'L alone still changes the language');
+  b.press('KeyH'); assert.strictEqual(b.state, 'INSTRUCTIONS', 'H alone still opens the help');
+  console.log('ok  MICHELADA +5 dB');
 }
 
 // 8. Every text has its letters in the bitmap font and fits its place in the three languages
@@ -207,7 +210,7 @@ console.log('ok  reduced effects');
   for (const key of ['press', 'back', 'selectCity']) fits(key, 296);
   for (const key of ['alignTitle', 'signalStrength', 'lockAntenna']) fits(key, 276);
   CITY_DATA.forEach(c => c.name.forEach(n => assert(textWidth(n, { b: 1 }) <= 296, n)));
-  fits('levelClear', 580, { s: 2 }); fits('gameOver', 500, { s: 2 }); fits('allExcellent', 540); fits('copyright', 840); fits('eraseConfirm', 590); fits('climbPrompt', 344); fits('windWarn', 312); fits('target', 272); fits('locked', 200, { b: 1 }); fits('cleared', 200); fits('climbMiss', 200, { b: 1 }); for (const key of ['tooLow', 'tooHigh']) fits(key, 200, { b: 1 });
+  fits('levelClear', 580, { s: 2 }); fits('gameOver', 500, { s: 2 }); fits('allExcellent', 540); fits('eeMichelada', 944, { b: 1 }); fits('copyright', 840); fits('eraseConfirm', 590); fits('climbPrompt', 344); fits('windWarn', 312); fits('target', 272); fits('locked', 200, { b: 1 }); fits('cleared', 200); fits('climbMiss', 200, { b: 1 }); for (const key of ['tooLow', 'tooHigh']) fits(key, 200, { b: 1 });
   console.log('ok  texts');
 }
 

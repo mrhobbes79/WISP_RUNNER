@@ -172,7 +172,7 @@ const STRINGS = {
   FIBER_CREW: ['Fiber crew', 'La cuadrilla de fibra', 'A equipe de fibra'],
   JAMMER: ['The jammer', 'El jammer', 'O jammer'],
   eeWispa: ['WISPAPALOOZA MODE! +50% speed', '¡MODO WISPAPALOOZA! +50% de velocidad', 'MODO WISPAPALOOZA! +50% de velocidade'],
-  eeMimosa: ['MIMOSA A5x UNLOCKED! +5 dB', '¡MIMOSA A5x DESBLOQUEADA! +5 dB', 'MIMOSA A5x DESBLOQUEADA! +5 dB'],
+  eeMichelada: ['MICHELADA Chela 5x UNLOCKED! +5 dB', '¡MICHELADA Chela 5x DESBLOQUEADA! +5 dB', 'MICHELADA Chela 5x DESBLOQUEADA! +5 dB'],
   vanCable: ['CABLE', 'CABLE', 'CABO'],
   vanFiber: ['FIBER', 'FIBRA', 'FIBRA'],
   vanJammer: ['JAM', 'RUIDO', 'RUÍDO'],
@@ -503,16 +503,18 @@ document.addEventListener('keydown', e => {
   if (G.state === STATES.TITLE) {
     G.easterEggBuffer += e.key.toUpperCase();
     if (G.easterEggBuffer.length > 20) G.easterEggBuffer = G.easterEggBuffer.slice(-20);
+    // H is also a title key (and so is L): two or more letters into MICHELADA, the key belongs to the code
+    for (let n = 2; n < 9; n++) if (G.easterEggBuffer.endsWith('MICHELADA'.slice(0, n))) G.keysJust[e.code] = false;
     if (G.easterEggBuffer.endsWith('WISPA')) {
       addNotification(T('eeWispa'), C.warn, CW/2, CH/2);
       sfx('excellent');
       G.eeWispaSpeed = 1.5;
       G.easterEggBuffer = '';
     }
-    if (G.easterEggBuffer.endsWith('MIMOSA')) {
-      addNotification(T('eeMimosa'), C.warn, CW/2, CH/2);
+    if (G.easterEggBuffer.endsWith('MICHELADA')) {
+      addNotification(T('eeMichelada'), C.warn, CW/2, CH/2);
       sfx('excellent');
-      G.eeMimosaBoost = true;
+      G.eeMicheladaBoost = true;
       G.easterEggBuffer = '';
     }
   }
@@ -634,7 +636,7 @@ function calcSignal() {
   }
   // City altitude bonus penalty
   if (G.cityIdx === 6) dbm -= 2; // Bogota altitude
-  if (G.eeMimosaBoost) dbm += 5;
+  if (G.eeMicheladaBoost) dbm += 5;
   return Math.max(-100, Math.min(-40, dbm));
 }
 
