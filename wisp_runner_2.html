@@ -2107,8 +2107,11 @@ function drawLabels(ctx) {
   }
 }
 
+// Screen readers and translators read the language of the page from <html lang>
+function markLang() { document.documentElement.lang = ['en', 'es', 'pt'][G.lang]; }
 function toggleLang(step = 1) {
   G.lang = (G.lang + step + 3) % 3;
+  markLang();
   G.langChosen = true;
   saveGame();
 }
@@ -2701,6 +2704,7 @@ window.addEventListener('resize', fitToWindow);
 // ── INIT ──
 fitToWindow();
 loadGame();
+markLang();
 G.lastTime = performance.now();
 requestAnimationFrame(gameLoop);
 

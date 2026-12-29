@@ -19,7 +19,7 @@ function boot({ save, blocked, system = false, seed = 1, width = 960, height = 6
     performance: { now: () => g.now }, now: 0, matchMedia: () => ({ matches: system }),
     requestAnimationFrame: f => { g.raf = f; },
     addEventListener: (e, f) => { on[e] = f; },
-    document: { addEventListener: (e, f) => { on[e] = f; }, getElementById: id => els[id] ??= { style: {}, getContext: () => ctx2d }, createElement: () => ({ style: {}, getContext: () => ctx2d }) },
+    document: { documentElement: {}, addEventListener: (e, f) => { on[e] = f; }, getElementById: id => els[id] ??= { style: {}, getContext: () => ctx2d }, createElement: () => ({ style: {}, getContext: () => ctx2d }) },
     localStorage: { getItem: k => store[k] ?? null, setItem: (k, v) => { store[k] = v; } },
   };
   g.window = g;
@@ -140,6 +140,10 @@ console.log('ok  reduced effects');
     b = boot({ search: '?lang=en', save: b.store.wisprunner_save }); assert.strictEqual(b.G.lang, want);
     b.press('ArrowUp'); b.press('Enter'); assert.strictEqual(lang('?lang=en', b.store.wisprunner_save), want, 'later saves keep the choice');
   }
+  // <html lang> follows the game: at start, from the link or the save, and on every change
+  const tag = b => b.g.document.documentElement.lang;
+  assert.deepStrictEqual(['', '?lang=en', '?lang=pt'].map(search => tag(boot({ search }))), ['es', 'en', 'pt']); assert.strictEqual(tag(boot({ search: '?lang=pt', save: '{"lang":0}' })), 'en');
+  b = boot({ search: '?lang=en' }); assert.deepStrictEqual([1, 2, 3].map(() => { b.press('KeyL'); return tag(b); }), ['es', 'pt', 'en']);
   assert.deepStrictEqual([lang('?lang=pt', '{"lang":0}'), lang('?lang=en', '{"lang":2}'), lang('?lang=en', '{"lang":1}'), lang('', '{"lang":1}')], [0, 2, 0, 1], 'older saves');
 }
 console.log('ok  language from the link');
