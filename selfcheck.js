@@ -6,7 +6,7 @@ const html = fs.readFileSync(path.join(__dirname, 'wisp_runner_2.html'), 'utf8')
 const code = html.match(/<script>([\s\S]*)<\/script>/)[1];
 assert(!/https?:\/\//.test(html), 'the game must not load anything from the network');
 
-function boot({ save, blocked, system = false, seed = 1, width = 960, height = 640, dpr = 1 } = {}) {
+function boot({ save, blocked, system = false, seed = 1, width = 960, height = 640, dpr = 1, search = '' } = {}) {
   const on = {}, store = { wisprunner_save: save };
   const grad = { addColorStop() {} };
   const ctx2d = new Proxy({}, {
@@ -15,7 +15,7 @@ function boot({ save, blocked, system = false, seed = 1, width = 960, height = 6
   });
   const els = {};
   const g = {
-    console, setTimeout: () => 0, setInterval: () => 0, clearInterval() {}, innerWidth: width, innerHeight: height, devicePixelRatio: dpr,
+    console, URLSearchParams, location: { search }, setTimeout: () => 0, setInterval: () => 0, clearInterval() {}, innerWidth: width, innerHeight: height, devicePixelRatio: dpr,
     performance: { now: () => g.now }, now: 0, matchMedia: () => ({ matches: system }),
     requestAnimationFrame: f => { g.raf = f; },
     addEventListener: (e, f) => { on[e] = f; },
@@ -127,6 +127,22 @@ for (const system of [false, true]) {
   assert.strictEqual(boot({ system, save: b.store.wisprunner_save }).FX.reduced, !system);
 }
 console.log('ok  reduced effects');
+
+// 2c. ?lang= from the linking page: opens in it, a saved choice wins, and only a choice is saved
+{
+  const lang = (search, save) => boot({ search, save }).G.lang, saved = b => JSON.parse(b.store.wisprunner_save);
+  ['en', 'es', 'pt'].forEach((l, i) => { assert.strictEqual(lang('?lang=' + l), i); assert.strictEqual(boot({ search: '?lang=' + l, blocked: true }).G.lang, i); });
+  for (const s of ['', '?lang=', '?lang=fr', '?lang=es-MX', '?lang=__proto__', '?lang=%E0%A4%A', '?x=en']) assert.strictEqual(lang(s), 1, s);
+  let b = boot({ search: '?lang=en' }); b.press('Enter'); b.press('Escape'); // starting a game saves, without choosing a language
+  assert(saved(b).helpSeen && !('lang' in saved(b))); assert.strictEqual(lang('', b.store.wisprunner_save), 1); assert.strictEqual(lang('?lang=pt', b.store.wisprunner_save), 2);
+  for (const [pick, want] of [[b => b.press('ArrowRight'), 1], [b => b.press('ArrowLeft'), 2], [b => b.els.langButton.onclick({}), 1]]) {
+    b = boot({ search: '?lang=en' }); pick(b); assert.strictEqual(saved(b).lang, want); // Spanish too, once it is chosen
+    b = boot({ search: '?lang=en', save: b.store.wisprunner_save }); assert.strictEqual(b.G.lang, want);
+    b.press('ArrowUp'); b.press('Enter'); assert.strictEqual(lang('?lang=en', b.store.wisprunner_save), want, 'later saves keep the choice');
+  }
+  assert.deepStrictEqual([lang('?lang=pt', '{"lang":0}'), lang('?lang=en', '{"lang":2}'), lang('?lang=en', '{"lang":1}'), lang('', '{"lang":1}')], [0, 2, 0, 1], 'older saves');
+}
+console.log('ok  language from the link');
 
 // 3. New Game asks before erasing; finished levels can be replayed
 {

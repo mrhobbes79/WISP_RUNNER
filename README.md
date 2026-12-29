@@ -27,6 +27,7 @@ Está diseñado como una carta de amor a la industria de fixed wireless — y co
 - **P / ESC**: Pausa (desde la pausa, **M** sale al menú). Al alinear una antena, ESC baja del techo
 - **↑ / ↓ en el mapa de ciudades**: Elegir nivel; los ya terminados se pueden repetir
 - **L**: Cambiar idioma (EN / ES / PT)
+- **`?lang=en|es|pt`** en la dirección: idioma inicial, si el jugador aún no eligió uno
 - **Efectos completos o reducidos**: última opción del menú; por omisión sigue la preferencia de movimiento del sistema
 
 ---
