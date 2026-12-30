@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>WISP Runner 2 — Build the Network</title>
+<title>WISP Runner — Build the Network</title>
 <style>
 *{margin:0;padding:0;box-sizing:border-box}
 body{background:#0a0e22;display:flex;justify-content:center;align-items:center;height:100vh;overflow:hidden}
@@ -14,7 +14,7 @@ canvas{display:block}
 </head>
 <body>
 <div id="gameWrapper">
-<canvas id="gameCanvas" width="960" height="640" role="img" aria-label="WISP Runner 2"></canvas>
+<canvas id="gameCanvas" width="960" height="640" role="img" aria-label="WISP Runner"></canvas>
 <button id="langButton" tabindex="-1" aria-label="Idioma / Language / Idioma (L)"></button>
 </div>
 <script>
@@ -2121,9 +2121,8 @@ langButton.onclick = () => toggleLang();
 function drawTitleScreen(ctx) {
   drawDiorama(ctx);
   // Logo
-  const logo = { s: 4, ramp: 'gold', o: 1, deep: 4 }, two = { s: 4, ramp: 'red', o: 1, deep: 4 };
+  const logo = { s: 4, ramp: 'gold', o: 1, deep: 4 };
   say(ctx, 'WISP RUNNER', 40, 116, logo);
-  say(ctx, '2', 40 + textWidth('WISP RUNNER', logo) + 34, 116, two);
   say(ctx, T('subtitle'), 42, 156, { b: 1, o: 1 });
 
   // Menu
@@ -2168,8 +2167,8 @@ function drawCredits(ctx) {
   const w = 860, x = (CW - w) / 2, y = 160;
   panel(ctx, x, y, w, 320, T('credits'));
   const logo = { s: 2, ramp: 'gold', o: 1, deep: 2 };
-  say(ctx, 'WISP RUNNER 2', CW / 2, y + 104, { ...logo, a: 'center' });
-  icon(ctx, 'dish', CW / 2 - textWidth('WISP RUNNER 2', logo) / 2 - 36, y + 90); icon(ctx, 'helmet', CW / 2 + textWidth('WISP RUNNER 2', logo) / 2 + 40, y + 90);
+  say(ctx, 'WISP RUNNER', CW / 2, y + 104, { ...logo, a: 'center' });
+  icon(ctx, 'dish', CW / 2 - textWidth('WISP RUNNER', logo) / 2 - 36, y + 90); icon(ctx, 'helmet', CW / 2 + textWidth('WISP RUNNER', logo) / 2 + 40, y + 90);
   say(ctx, T('creditsBy'), CW / 2, y + 152, { a: 'center', b: 1 });
   say(ctx, T('copyright'), CW / 2, y + 190, { a: 'center' });
   say(ctx, T('creditsLicense'), CW / 2, y + 228, { a: 'center', c: C.soft });

@@ -1,6 +1,6 @@
-# 🗼 WISP Runner 2 — Build the Network. Conquer the City.
+# 🗼 WISP Runner — Build the Network. Conquer the City.
 
-**WISP Runner 2** es un juego isométrico de estrategia-acción donde juegas como un técnico WISP instalando antenas en azoteas reales a lo largo de 10 ciudades en América Latina y Estados Unidos.
+**WISP Runner** es un juego isométrico de estrategia-acción donde juegas como un técnico WISP instalando antenas en azoteas reales a lo largo de 10 ciudades en América Latina y Estados Unidos.
 
 Está diseñado como una carta de amor a la industria de fixed wireless — y como una herramienta divertida para **WISPs, asociaciones y ferias** (WISPA, WISPMX, ABRINT y más).
 
@@ -40,7 +40,7 @@ Empiezas con 3 corazones. Quedarte sin tiempo cuesta uno y reinicia el nivel. En
 
 ## 🌎 Ciudades y progresión
 
-WISP Runner 2 recorre 10 ciudades reales, cada una con 3 niveles y retos distintos:
+WISP Runner recorre 10 ciudades reales, cada una con 3 niveles y retos distintos:
 
 1. Monterrey, México 🏔️ Cerro de la Silla · Faro del Comercio  
 2. Ciudad de México, México 🌆 Ángel de la Independencia  
@@ -64,7 +64,7 @@ El clima varía según la ciudad (no siempre va a peor); las tormentas eléctric
 
 ## 📡 Fixed Wireless convertido en juego
 
-WISP Runner 2 convierte el trabajo diario de un técnico WISP en un juego arcade:
+WISP Runner convierte el trabajo diario de un técnico WISP en un juego arcade:
 
 - **Alineación de antenas**  
   Mini-juego de azimuth/elevación con feedback de señal (dBm, barras de intensidad).
@@ -83,7 +83,7 @@ Todo con un tono ligero, humor y muchos guiños a la comunidad WISP.
 
 Si eres un ISP u organizas eventos y quieres alojar el juego, ponerle tu marca o mostrarlo, pide permiso primero a través de https://github.com/mrhobbes79.
 
-Con ese permiso, WISP Runner 2 está diseñado para ser:
+Con ese permiso, WISP Runner está diseñado para ser:
 
 - **Fácil de desplegar**
   - Un solo archivo `wisp_runner_2.html`.
@@ -106,9 +106,9 @@ Con ese permiso, WISP Runner 2 está diseñado para ser:
 
 ---
 
-## ⚙️ Roadmap WISP Runner 2 — Versión 2.0
+## ⚙️ Roadmap WISP Runner — Versión 2.0
 
-WISP Runner 2 ya es totalmente jugable, pero el foco de la versión 2.0 es dejarlo **listo para evento/feria**.
+WISP Runner ya es totalmente jugable, pero el foco de la versión 2.0 es dejarlo **listo para evento/feria**.
 
 ### 1. Mejor onboarding y tutorial
 
@@ -191,7 +191,7 @@ Planeado, aún no existe. Usar tu marca requiere permiso por escrito.
 
 ## ❤️ Comunidad
 
-WISP Runner 2 fue creado como un homenaje a la industria WISP y sus comunidades:
+WISP Runner fue creado como un homenaje a la industria WISP y sus comunidades:
 
 - [WISPA](https://www.wispa.org) — Wireless Internet Service Providers Association  
 - [WISPMX](https://wisp.mx) — Comunidad WISP México  
@@ -218,4 +218,4 @@ Aplica a partir de esta versión: las copias publicadas antes bajo MIT conservan
 
 ---
 
-_© 2026 WISP Runner 2 | Hecho con ❤️ para la comunidad WISP._
+_© 2026 WISP Runner | Hecho con ❤️ para la comunidad WISP._
