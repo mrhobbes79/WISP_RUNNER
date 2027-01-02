@@ -13,6 +13,7 @@ URL="file://$URL/$GAME?booth=1&lang=$LANGUAGE"
 if [ ! -x "$CHROME" ]; then echo "ES Falta Google Chrome.  EN Google Chrome is missing.  PT Falta o Google Chrome."; exit 1; fi
 if ps -axo command | grep -v grep | grep -qF -- "--user-data-dir=$DATA"; then echo "ES Ya esta abierto.  EN Already open.  PT Ja esta aberto."; exit 1; fi
 mkdir -p "$DATA"
+caffeinate -di -w $$ & # the screen stays on while this window lives
 
 while true; do
   rm -f "$DATA"/Singleton* # left by a crash, it can stop Chrome from opening

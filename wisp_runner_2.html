@@ -585,6 +585,8 @@ const booth = !BOOTH ? null : (() => {
     rank: ['#%N% TODAY', '#%N% HOY', '#%N% HOJE'],
     initials: ['ENTER YOUR INITIALS', 'INGRESA TUS INICIALES', 'INSIRA SUAS INICIAIS'],
     hint: ['Type or use the arrows. ENTER saves.', 'Escribe o usa las flechas. ENTER guarda.', 'Digite ou use as setas. ENTER salva.'],
+    padHint: ['Up and down: letter. A: next.', 'Arriba y abajo: letra. A: siguiente.', 'Cima e baixo: letra. A: próxima.'],
+    padLast: ['Up and down: letter. A: save.', 'Arriba y abajo: letra. A: guardar.', 'Cima e baixo: letra. A: salvar.'],
     timeUp: ["TIME'S UP", 'SE ACABÓ EL TIEMPO', 'ACABOU O TEMPO'],
     staff: ['BOOTH STAFF', 'PERSONAL DEL STAND', 'EQUIPE DO ESTANDE'],
     back: ['Back to the game', 'Volver al juego', 'Voltar ao jogo'],
@@ -595,16 +597,17 @@ const booth = !BOOTH ? null : (() => {
     unsaved: ['The board is not being saved.', 'La tabla no se está guardando.', 'O ranking não está sendo salvo.'],
   };
   const held = new Set(), pad = new Map(), home = boothGame.lang();
-  let idle = 0, hold = 0, fromPad = false, data = { rev: 0, days: {} }; // days: { '2027-03-10': [{ name, score }, ...] }
+  const MOD = /^(Control|Shift|Alt|Meta|OS)/, STUCK = 5 * 60; // a modifier held this long is stuck: it stops blocking the rest
+  let idle = 0, hold = 0, modFor = 0, fromPad = false, data = { rev: 0, days: {} }; // days: { '2027-03-10': [{ name, score }, ...] }
   const me = {
     phase: 'attract', // attract, help, play, over, initials
     age: 0, // steps in this phase
     clock: 0, timeUp: false, letters: [], slot: 0, saved: true,
     signed: -1, // row just signed, lit for 8 s
-    padUsed: false, // by this visitor: the hints name its button too
+    padUsed: false, // the last key came from the gamepad: the hint speaks of its buttons
     staff: null, // open panel: { row, day, sure }
     text: key => TEXT[key][['EN', 'ES', 'PT'].indexOf(boothGame.lang())],
-    hint: () => me.text('hint').replace('ENTER', me.padUsed ? 'ENTER / A' : 'ENTER'),
+    hint: () => me.text(!me.padUsed ? 'hint' : me.slot < 2 ? 'padHint' : 'padLast'), // A goes letter by letter
     lit: () => me.age < 480 ? me.signed : -1,
     withPlayer() { // today's board with the row being signed in its place
       const list = [...me.board()]; list.splice(me.rank() - 1, 0, { name: me.letters.join(''), score: boothGame.score() });
@@ -619,14 +622,15 @@ const booth = !BOOTH ? null : (() => {
       return score > 0 && place <= 5 ? place : 0;
     },
     key(e) { // true: the game must not see this key
-      if (!e.metaKey && !(e.altKey && e.code === 'F4')) e.preventDefault(); // the ways to close stay
+      if (!(e.metaKey && /^q$/i.test(e.key)) && !(e.altKey && e.code === 'F4')) e.preventDefault(); // the ways to close stay
       if (!e.repeat) idle = 0;
-      if (fromPad) me.padUsed = true;
+      me.padUsed = fromPad;
       held.add(e.code);
       if (/^(Control|Shift|Alt|Meta|OS|Audio|Media|F\d)|Lock$/.test(e.code)) return true;
       if (me.phase === 'play' && !me.staff) return false;
       const up = e.code === 'ArrowUp', down = e.code === 'ArrowDown', left = e.code === 'ArrowLeft', right = e.code === 'ArrowRight', enter = /Enter$/.test(e.code);
-      if (e.ctrlKey || e.altKey || e.metaKey || e.repeat && !(me.phase === 'initials' && (up || down))) return true;
+      if (e.ctrlKey && e.shiftKey && e.code === 'KeyB') return true;
+      if ((e.ctrlKey || e.altKey || e.metaKey) && modFor < STUCK || e.repeat && !(me.phase === 'initials' && (up || down))) return true;
       if (me.staff) {
         const s = me.staff, sure = s.sure; s.sure = false;
         if (up || down) s.row = 1 - s.row;
@@ -658,8 +662,10 @@ const booth = !BOOTH ? null : (() => {
       readPads();
       boothGame.tick();
       me.age++;
-      idle = held.size && me.phase === 'play' && !me.staff ? 0 : idle + 1; // outside a turn, something lying on the keyboard is not a visitor
-      hold = held.has('KeyB') && [/^Control/, /^Shift/].every(k => [...held].some(c => k.test(c))) ? hold + 1 : 0;
+      const down = [...held];
+      modFor = down.some(c => MOD.test(c)) ? modFor + 1 : 0;
+      idle = down.some(c => !MOD.test(c)) && me.phase === 'play' && !me.staff ? 0 : idle + 1; // outside a turn, something lying on the keyboard is not a visitor
+      hold = held.has('KeyB') && [/^Control/, /^Shift/].every(k => down.some(c => k.test(c))) ? hold + 1 : 0;
       if (hold === HOLD) me.staff = { row: 0, day: 0, sure: false };
       if (idle >= IDLE) attract(me.phase === 'over' || me.phase === 'initials' ? sign() : -1); // a finished turn nobody signs stays as AAA
       if (me.staff || me.phase !== 'play') return false;
@@ -712,6 +718,9 @@ const booth = !BOOTH ? null : (() => {
   mirror(s => { const get = s.get('board'); get.onsuccess = () => { load(get.result); local(); }; });
   document.documentElement.style.cursor = 'none';
   window.addEventListener('contextmenu', e => e.preventDefault());
+  // The screen stays on. Chrome drops the lock when the page is hidden, so ask again when it comes back
+  const awake = () => navigator.wakeLock?.request('screen').catch(() => {});
+  awake(); document.addEventListener('visibilitychange', awake);
   return me;
 })();
 // Everything the game plays goes out here. At a stand, louder and through a limiter: a hall is not a living room

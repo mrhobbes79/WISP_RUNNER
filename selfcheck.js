@@ -368,8 +368,14 @@ const stand = {
     const s = open(), press = (i, axes = [0, 0]) => { s.pads([{ buttons: Array.from({ length: 17 }, (_, k) => ({ pressed: k === i })), axes }]); s.step(3); s.pads([]); s.step(3); };
     press(8); assert.strictEqual(s.b.phase, 'help'); s.step(60); press(0); assert.strictEqual(s.b.phase, 'play');
     press(9); assert(s.paused()); press(9); assert(!s.paused());
-    s.setScore(900); s.end(); s.step(61); press(0); assert.match(s.b.hint(), /ENTER \/ A/); s.step(60); press(-1, [0, -1]); press(0); press(13); press(0); press(0); assert.strictEqual(s.names(), 'B9A900'); assert(!s.b.padUsed);
-    console.log('ok   booth: codes off, gamepad');
+    s.setScore(900); s.end(); s.step(61); press(0); s.step(60); assert.match(s.b.hint(), /A: siguiente/); press(-1, [0, -1]); press(0); press(13); press(0); assert.deepStrictEqual([s.b.phase, s.b.slot], ['initials', 2]); assert.match(s.b.hint(), /A: guardar/); s.tap('ArrowUp'); assert.match(s.b.hint(), /ENTER guarda/); press(13); press(0); assert.strictEqual(s.names(), 'B9A900'); assert(!s.b.padUsed);
+    // A stuck modifier blocks for 5 s, then anybody can play; the staff panel still opens and its B starts nothing
+    for (const [code, flag] of [['ControlLeft', 'ctrlKey'], ['AltLeft', 'altKey'], ['MetaLeft', 'metaKey']]) {
+      const s = open(), on = { [flag]: true }; s.fire('keydown', { code, key: code, ...on }); s.step(10); s.tap('KeyJ', 'j', on); assert.strictEqual(s.b.phase, 'attract', code); s.step(300);
+      if (flag === 'ctrlKey') { s.fire('keydown', { code: 'ShiftLeft', key: 'Shift', ...on, shiftKey: true }); s.fire('keydown', { code: 'KeyB', key: 'B', ...on, shiftKey: true }); assert.strictEqual(s.b.phase, 'attract'); s.step(125); assert(s.b.staff); s.fire('keyup', { code: 'KeyB' }); s.fire('keyup', { code: 'ShiftLeft' }); s.tap('Enter', 'Enter', on); assert(!s.b.staff); }
+      s.tap('KeyJ', 'j', on); s.step(60); s.tap('KeyJ', 'j', on); assert.strictEqual(s.b.phase, 'play', code); s.step(1805); assert.strictEqual(s.b.phase, 'attract', code + ' is not a visitor');
+    }
+    console.log('ok   booth: codes off, gamepad, stuck modifiers');
   }
 }
 
@@ -380,6 +386,6 @@ const stand = {
   for (G.cityIdx = 0; G.cityIdx < 9;) { const c = G.cityIdx; b.g.startLevel(c, 2); b.g.levelComplete(); s.step(245); assert.deepStrictEqual([b.state, G.cityIdx, G.levelInCity], ['PLAYING', c + 1, 0]); s.booth.clock = 9000; s.fire('keydown', { code: 'KeyZ', key: 'z' }); s.fire('keyup', { code: 'KeyZ', key: 'z' }); }
   b.g.gameOver(); s.step(62); b.press('KeyJ'); s.step(60); b.press('Enter'); assert.strictEqual(s.booth.phase, 'attract'); b.press('KeyJ'); assert.deepStrictEqual([G.score, G.level, G.careerXP, G.lives], [0, 1, 0, 3]);
   const wide = (key, width, o) => b.STRINGS && ['EN', 'ES', 'PT'].forEach((_, i) => { G.lang = i; const t = s.booth.text(key); assert(b.textWidth(t, o) <= width, `${key}: ${t}`); for (const ch of t) assert(b.GLYPHS[ch] || /[ -~]/.test(ch.normalize('NFD')[0]), ch); });
-  for (const [key, width, o] of [['board', 324, { b: 1 }], ['any', 820, { s: 2 }], ['initials', 560], ['hint', 530],  ['timeUp', 480, { b: 1 }], ['staff', 480, { b: 1 }], ['back', 460, { b: 1 }], ['clear', 460, { b: 1 }], ['sure', 460, { b: 1 }], ['close', 540], ['stop', 540], ['unsaved', 490, { b: 1 }]]) wide(key, width, o);
+  for (const [key, width, o] of [['board', 324, { b: 1 }], ['any', 820, { s: 2 }], ['initials', 560], ['hint', 560], ['padHint', 560], ['padLast', 560],  ['timeUp', 480, { b: 1 }], ['staff', 480, { b: 1 }], ['back', 460, { b: 1 }], ['clear', 460, { b: 1 }], ['sure', 460, { b: 1 }], ['close', 540], ['stop', 540], ['unsaved', 490, { b: 1 }]]) wide(key, width, o);
   console.log('ok   booth: chained levels, clean next turn, texts');
 }
