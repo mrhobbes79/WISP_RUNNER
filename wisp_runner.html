@@ -564,13 +564,15 @@ document.addEventListener('keydown', e => {
   if (G.state === STATES.TITLE) {
     G.easterEggBuffer += e.key.toUpperCase();
     if (G.easterEggBuffer.length > 20) G.easterEggBuffer = G.easterEggBuffer.slice(-20);
+    // H is also a title key: two or more letters into MICHELADA, the key belongs to the code
+    for (let n = 2; n < 9; n++) if (G.easterEggBuffer.endsWith('MICHELADA'.slice(0, n))) G.keysJust[e.code] = false;
     if (G.easterEggBuffer.endsWith('WISPA')) {
       addNotification('WISPAPALOOZA MODE! +50% Speed!', '#FFD600', CW/2, CH/2);
       sfx('excellent');
       G.easterEggBuffer = '';
     }
-    if (G.easterEggBuffer.endsWith('MIMOSA')) {
-      addNotification('MIMOSA A5x UNLOCKED!', '#FFD600', CW/2, CH/2);
+    if (G.easterEggBuffer.endsWith('MICHELADA')) {
+      addNotification('MICHELADA Chela 5x UNLOCKED!', '#FFD600', CW/2, CH/2);
       sfx('excellent');
       G.easterEggBuffer = '';
     }

@@ -1,6 +1,6 @@
-# 🗼 WISP Runner 2 — Build the Network. Conquer the City.
+# 🗼 WISP Runner — Build the Network. Conquer the City.
 
-**WISP Runner 2** es un juego isométrico de estrategia-acción donde juegas como un técnico WISP instalando antenas en azoteas reales a lo largo de 10 ciudades en América Latina y Estados Unidos.
+**WISP Runner** es un juego isométrico de estrategia-acción donde juegas como un técnico WISP instalando antenas en azoteas reales a lo largo de 10 ciudades en América Latina y Estados Unidos.
 
 Está diseñado como una carta de amor a la industria de fixed wireless — y como una herramienta divertida para **WISPs, asociaciones y ferias** (WISPA, WISPMX, ABRINT y más).
 
@@ -8,7 +8,7 @@ Está diseñado como una carta de amor a la industria de fixed wireless — y co
 - 🌎 **10 ciudades reales · 30 niveles** con landmarks icónicos
 - 📡 **Conceptos RF reales** (dBm, señal, clima, interferencia)
 - 🌐 **Trilingüe**: Español / English / Português
-- 🏢 **Perfecto para stands de feria y páginas de ISP**
+- 🏢 **Pensado para stands de feria y páginas de ISP** (con permiso previo, ver [LICENSE.md](LICENSE.md))
 
 ---
 
@@ -21,44 +21,55 @@ Está diseñado como una carta de amor a la industria de fixed wireless — y co
 ### Controles
 
 - **Flechas**: Mover al técnico
-- **Space**: Subir/bajar, instalar antena, interactuar
-- **Q / E**: Rotar la cámara
+- **Space**: Subir al techo, agarrarse en la zona amarilla, fijar la antena, negociar. La bajada es automática al fijar
+- **Q / E**: Rotar la cámara (las flechas siguen a la pantalla)
 - **H**: Mostrar ayuda en pantalla
-- **P / ESC**: Pausa
+- **P / ESC**: Pausa (desde la pausa, **M** sale al menú). Al alinear una antena, ESC baja del techo
+- **↑ / ↓ en el mapa de ciudades**: Elegir nivel; los ya terminados se pueden repetir
 - **L**: Cambiar idioma (EN / ES / PT)
+- **`?lang=en|es|pt`** en la dirección: idioma inicial, si el jugador aún no eligió uno
+- **Efectos completos o reducidos**: última opción del menú; por omisión sigue la preferencia de movimiento del sistema
+
+---
+
+### Vidas
+
+Empiezas con 3 corazones. Quedarte sin tiempo cuesta uno y reinicia el nivel. En tormenta eléctrica, un rayo cuesta uno si te alcanza subiendo o en el techo (máximo uno por tormenta).
 
 ---
 
 ## 🌎 Ciudades y progresión
 
-WISP Runner 2 recorre 10 ciudades reales, cada una con 3 niveles y retos distintos:
+WISP Runner recorre 10 ciudades reales, cada una con 3 niveles y retos distintos:
 
 1. Monterrey, México 🏔️ Cerro de la Silla · Faro del Comercio  
-2. Ciudad de México, México 🌆 Torre Latinoamericana  
-3. Guadalajara, México ⛪ Centro histórico y hubs tech  
+2. Ciudad de México, México 🌆 Ángel de la Independencia  
+3. Guadalajara, México ⛪ Catedral · Minerva  
 4. Rio de Janeiro, Brasil 🗿 Cristo Redentor · playa y morros  
-5. São Paulo, Brasil 🏙️ Skyline denso y helicópteros  
-6. Dallas, Texas, USA 🗼 Reunion Tower · suburbios  
+5. São Paulo, Brasil 🏙️ Skyline denso  
+6. Dallas, Texas, USA 🗼 Reunion Tower · puente Margaret Hunt Hill  
 7. Bogotá, Colombia ⛰️ Andes y altura  
 8. Buenos Aires, Argentina 🗽 Obelisco · La Boca  
-9. Miami, Florida, USA 🌴 Art Deco · huracanes  
+9. Miami, Florida, USA 🌴 Art Deco · palmeras  
 10. Grand Finale 🌎 Conecta toda la red
 
-Cada ciudad incrementa la dificultad con:
-- Más interferencia
-- Clima más agresivo
-- Competidores más rápidos y agresivos
+La dificultad sube a lo largo del recorrido con:
+- Zonas de agarre y de negociación más estrechas
+- Más antenas por instalar y menos tiempo
+- Competidores más rápidos y numerosos
+
+El clima varía según la ciudad (no siempre va a peor); las tormentas eléctricas aparecen a partir de Dallas.
 
 ---
 
 ## 📡 Fixed Wireless convertido en juego
 
-WISP Runner 2 convierte el trabajo diario de un técnico WISP en un juego arcade:
+WISP Runner convierte el trabajo diario de un técnico WISP en un juego arcade:
 
 - **Alineación de antenas**  
   Mini-juego de azimuth/elevación con feedback de señal (dBm, barras de intensidad).
 - **Clima dinámico**  
-  Lluvia, viento, tormentas eléctricas y olas de calor impactan la señal.
+  Lluvia, viento, tormentas eléctricas y olas de calor afectan la velocidad, la subida, la señal o tus vidas.
 - **Competidores**  
   Vans de cable, cuadrillas de fibra y jammers de interferencia pelean por las azoteas.
 - **Progresión de carrera**  
@@ -70,15 +81,17 @@ Todo con un tono ligero, humor y muchos guiños a la comunidad WISP.
 
 ## 🧩 Pensado para stands de feria y páginas de ISP
 
-WISP Runner 2 está diseñado para ser:
+Si eres un ISP u organizas eventos y quieres alojar el juego, ponerle tu marca o mostrarlo, pide permiso primero a través de https://github.com/mrhobbes79.
+
+Con ese permiso, WISP Runner está diseñado para ser:
 
 - **Fácil de desplegar**
   - Un solo archivo `wisp_runner_2.html`.
-  - Se puede hostear en cualquier web estática.
-  - Funciona offline una vez cargado.
+  - Con permiso, se puede alojar en cualquier web estática.
+  - Funciona sin conexión: no carga nada de la red.
 
 - **Ideal para stands en eventos**
-  - Se puede poner en modo “kiosk” (demo) para pantallas de stands.
+  - Modo “kiosk” (demo) para pantallas de stands: **planeado, aún no existe** (ver roadmap).
   - Loop de juego corto (sesiones de 3–5 minutos).
   - Excelente para:
     - WISPA
@@ -86,16 +99,16 @@ WISP Runner 2 está diseñado para ser:
     - ABRINT
     - Eventos regionales WISP
 
-- **Personalizable para tu ISP** (v2+)
+- **Personalizable para tu ISP** (**planeado, aún no existe**; ver roadmap)
   - Colores y branding configurables.
   - Mensajes de “Powered by <tu ISP>”.
   - Hooks opcionales de telemetría.
 
 ---
 
-## ⚙️ Roadmap WISP Runner 2 — Versión 2.0
+## ⚙️ Roadmap WISP Runner — Versión 2.0
 
-WISP Runner 2 ya es totalmente jugable, pero el foco de la versión 2.0 es dejarlo **listo para evento/feria**.
+WISP Runner ya es totalmente jugable, pero el foco de la versión 2.0 es dejarlo **listo para evento/feria**.
 
 ### 1. Mejor onboarding y tutorial
 
@@ -135,6 +148,8 @@ WISP Runner 2 ya es totalmente jugable, pero el foco de la versión 2.0 es dejar
 
 ### 4. Branding para ISPs y asociaciones
 
+Planeado, aún no existe. Usar tu marca requiere permiso por escrito.
+
 - [ ] Objeto `ISP_CONFIG` con:
   - Nombre del ISP/asociación.
   - Slogan corto.
@@ -154,7 +169,7 @@ WISP Runner 2 ya es totalmente jugable, pero el foco de la versión 2.0 es dejar
   - Tiempo total jugado.
   - Idioma elegido.
 - [ ] Hook opcional de analytics:
-  - Función `reportTelemetry(eventName, data)` que se puede conectar a un endpoint HTTP si el ISP lo desea.
+  - Función `reportTelemetry(eventName, data)` que se puede conectar a un endpoint HTTP si el ISP lo desea y tiene permiso.
   - Eventos recomendados:
     - `level_completed`
     - `city_unlocked`
@@ -170,30 +185,37 @@ WISP Runner 2 ya es totalmente jugable, pero el foco de la versión 2.0 es dejar
 - **Web Audio API** (audio sintetizado, sin archivos externos)
 - Funciona en cualquier navegador moderno de escritorio
 - Sin dependencias ni build-step
+- Autoprueba (solo Node, sin instalar nada): `node selfcheck.js` juega los 30 niveles con un bot
 
 ---
 
 ## ❤️ Comunidad
 
-WISP Runner 2 fue creado como un homenaje a la industria WISP y sus comunidades:
+WISP Runner fue creado como un homenaje a la industria WISP y sus comunidades:
 
 - [WISPA](https://www.wispa.org) — Wireless Internet Service Providers Association  
 - [WISPMX](https://wisp.mx) — Comunidad WISP México  
 - [ABRINT](https://abrint.com.br) — Associação Brasileira de Provedores de Internet  
 
 Si eres parte de un WISP o asociación y quieres:
-- Integrar el juego en tu sitio web,
-- Usarlo en un stand de feria,
-- O personalizarlo con tu branding,
+- Alojar el juego en tu sitio web,
+- Mostrarlo en un stand de feria,
+- O proponer la personalización con tu marca (planeada),
 
-puedes abrir un issue en este repo o contactar a los maintainers.
+pide permiso a través de https://github.com/mrhobbes79.
 
 ---
 
 ## 📄 Licencia
 
-MIT — Juega, comparte, fórralo con tu branding (con créditos), y úsalo en tantos stands como quieras.
+[PolyForm Strict 1.0.0](LICENSE.md). Copyright 2026 Mesquite Tech S.A. de C.V. (Rigel Open Labs).
+
+- Gratis para jugar con fines no comerciales.
+- Sin permiso por escrito no se puede redistribuir el juego, crear versiones modificadas ni darle uso comercial.
+- Si eres un ISP u organizas eventos y quieres alojar el juego, ponerle tu marca o mostrarlo, pide permiso a través de https://github.com/mrhobbes79.
+
+Aplica a partir de esta versión: las copias publicadas antes bajo MIT conservan sus términos. Esto es un resumen; el texto que vale es el de [LICENSE.md](LICENSE.md).
 
 ---
 
-_© 2026 WISP Runner 2 | Hecho con ❤️ para WISPA, WISPMX, ABRINT y toda la comunidad WISP._
+_© 2026 WISP Runner | Hecho con ❤️ para la comunidad WISP._
