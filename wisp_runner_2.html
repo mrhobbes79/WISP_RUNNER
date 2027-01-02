@@ -590,7 +590,7 @@ const booth = !BOOTH ? null : (() => {
     back: ['Back to the game', 'Volver al juego', 'Voltar ao jogo'],
     clear: ["Clear today's board", 'Borrar la tabla de hoy', 'Apagar o ranking de hoje'],
     sure: ['ENTER again to clear', 'ENTER otra vez para borrar', 'ENTER de novo para apagar'],
-    close: ['Hold Cmd+Q (Mac) or Alt+F4 (Windows)', 'Mantén Cmd+Q (Mac) o Alt+F4 (Windows)', 'Segure Cmd+Q (Mac) ou Alt+F4 (Windows)'],
+    close: ['Close: hold Cmd+Q (Mac) or Alt+F4 (Windows)', 'Cerrar: mantén Cmd+Q (Mac) o Alt+F4 (Windows)', 'Fechar: segure Cmd+Q (Mac) ou Alt+F4 (Windows)'],
     stop: ['Then S in the other window, within 5 s', 'Luego S en la otra ventana, antes de 5 s', 'Depois S na outra janela, em até 5 s'],
     unsaved: ['The board is not being saved.', 'La tabla no se está guardando.', 'O ranking não está sendo salvo.'],
   };
@@ -2197,6 +2197,10 @@ function drawDiorama(ctx) {
 
 // ── MODULE 16: HUD ──
 const langButton = document.getElementById('langButton'); // invisible button over the painted [ES] plate
+function bigClock(ctx, time, x, y, c) { // on a plate of its own, as tall as the bar: the digits do not touch its frame
+  ctx.fillStyle = C.ink; ctx.fillRect(snap(x) - 10, y, textWidth(time, { s: 2 }) + 20, 40);
+  say(ctx, time, x, y + 34, { s: 2, c });
+}
 function drawHUD(ctx) {
   const on = ACTIVE_STATES.includes(G.state) || BOOTH && booth.phase === 'play' && G.state !== STATES.INSTRUCTIONS; // at a stand the clock is always in sight
   langButton.style.display = on ? 'block' : 'none';
@@ -2208,7 +2212,7 @@ function drawHUD(ctx) {
   const city = CITY_DATA[G.cityIdx].name[G.lang], lv = `Lv.${G.level}`, time = `${Math.floor(G.timer / 60)}:${('0' + Math.floor(G.timer % 60)).slice(-2)}`, done = `${G.installed}/${G.required}`;
   if (BOOTH) { // no level number: the clock is twice as big
     const big = { s: 2, c: blinkOff ? C.orange : low ? C.warn : C.cream }, tw = textWidth(time, big); let x = CW / 2 - (textWidth(city, { b: 1 }) + tw + 130) / 2;
-    say(ctx, city, x, 27, { b: 1 }); x += textWidth(city, { b: 1 }) + 24; say(ctx, time, x, 34, big); x += tw + 28; icon(ctx, 'bars', x, 20); say(ctx, done, x + 20, 27, { b: 1 });
+    say(ctx, city, x, 27, { b: 1 }); x += textWidth(city, { b: 1 }) + 24; bigClock(ctx, time, x, 0, big.c); x += tw + 28; icon(ctx, 'bars', x, 20); say(ctx, done, x + 20, 27, { b: 1 });
   } else {
     let x = CW / 2 - (textWidth(city, { b: 1 }) + textWidth(lv) + textWidth(time, { b: 1 }) + textWidth(done, { b: 1 }) + 136) / 2;
     say(ctx, city, x, 27, { b: 1 }); x += textWidth(city, { b: 1 }) + 20;
@@ -2566,7 +2570,7 @@ function drawInstructions(ctx) {
     say(ctx, range, gx, 580, { c }); say(ctx, `${T(q)} ${mult}`, gx + 270, 580, { a: 'right', c });
   });
   say(ctx, 'H / ESC / ENTER', CW / 2, 614, { a: 'center', c: blink() });
-  if (BOOTH) say(ctx, booth.time(), x + w - 20, y + 34, { a: 'right', s: 2, c: C.warn }); // help opened during the turn: the clock goes on
+  if (BOOTH) bigClock(ctx, booth.time(), x + w - 20 - textWidth(booth.time(), { s: 2 }), y, C.warn); // help opened during the turn: the clock goes on
 }
 
 // ── MODULE 20: GAME UPDATE ──
