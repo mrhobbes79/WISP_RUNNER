@@ -1544,7 +1544,7 @@ const snap = v => round(v / 2) * 2; // keep the fat-pixel grid still
 
 // ── Background: dithered sky, hazed ridges, landmark and a sea of rooftops ──
 const BG_W = 540, BG_H = 350, HOR = 116;
-function bakeBackdrop(cityIdx) {
+function bakeBackdrop(cityIdx, dx = 0) { // dx moves the landmark
   const L = usePalette(cityIdx), p = new Px(BG_W, BG_H), stops = L.sky.map(rgb), hz = stops[3];
   const N = 30, sky = Array.from({ length: N }, (_, i) => { const t = i / (N - 1) * 3, k = min(2, floor(t)); return pack(mix(stops[k], stops[k + 1], t - k)); });
   for (let y = 0; y < HOR + 6; y++) for (let x = 0; x < BG_W; x++) p.put(x, y, sky, Math.pow(y / HOR, 1.15));
@@ -1566,7 +1566,7 @@ function bakeBackdrop(cityIdx) {
       p.put(x, y, d > 7 + spur * 26 ? V : R, 0.42 + slope + (spur - fbm((x + 2 + d * 0.35) / 9, y / 34, 9 + cityIdx)) * 3.2 - d * 0.0015);
     }
   }
-  paintLandmark(p, cityIdx, hz);
+  paintLandmark(p, cityIdx, hz, dx);
   // valley floor and thousands of far roofs in two close tones: detail without contrast
   const F = rampOf(rgb(L.far[0]), rgb(L.far[1]), 7), W = L.night ? PAL.lamp : F, SEA = L.sea && rampOf(mix(rgb('#1f5a86'), rgb(L.sky[0]), 0.4), mix(rgb('#e8fbf4'), hz, 0.4), 7);
   for (let y = HOR + 6; y < BG_H; y++) for (let x = 0; x < BG_W; x++) {
@@ -1608,8 +1608,8 @@ function litRings() { // how many rings are on: 0 until the last antenna, then o
   return FX.reduced ? RINGS : G.state === STATES.LEVEL_CLEAR ? min(RINGS, 1 + floor((4 - G.levelClearTimer) / 0.3)) : 1;
 }
 
-function paintLandmark(p, cityIdx, hz) {
-  const K = 0.36, [dx, dy] = LOOK[cityIdx].mark || [0, 0], ox = BG_W * (cityIdx ? 0.23 : 0.44) - 280 * K + dx, oy = HOR + 12 - 340 * K + dy, X = x => ox + x * K, Y = y => oy + y * K, night = LOOK[cityIdx].night;
+function paintLandmark(p, cityIdx, hz, move) {
+  const K = 0.36, [dx, dy] = LOOK[cityIdx].mark || [0, 0], ox = BG_W * (cityIdx ? 0.23 : 0.44) - 280 * K + dx + move, oy = HOR + 12 - 340 * K + dy, X = x => ox + x * K, Y = y => oy + y * K, night = LOOK[cityIdx].night;
   const draw = (list, flip) => { for (const [op, col, a] of list) {
     if (op === 'M') continue;
     const c = rgb(col), glow = op === 'L' || op === 'D' || op === 'F', R = glow ? [pack(mix(c, hz, 0.15))] : rampOf(mix(mix([24, 20, 56], c, 0.55), hz, night ? 0.05 : 0.30), mix(mix(c, [255, 244, 214], 0.2), hz, night ? 0.05 : 0.30), 6);
@@ -1812,15 +1812,15 @@ function tower(p, cx, cy, tw) {
   p.line(cx, by - h - 3, cx, by - h - 12, PAL.red, 0.6);
 }
 
-function drawSky(ctx, cityIdx) {
+function drawSky(ctx, cityIdx, dx = 0) {
   usePalette(cityIdx);
-  const bg = baked('bg' + cityIdx, () => bakeBackdrop(cityIdx)), t = FX.reduced ? 0 : performance.now() / 1000, cam = G.camera;
+  const bg = baked(dx ? 'titleBg' : 'bg' + cityIdx, () => bakeBackdrop(cityIdx, dx)), t = FX.reduced ? 0 : performance.now() / 1000, cam = G.camera;
   const lim = (v, m) => max(-m, min(m, v)), x = snap(-60 + lim(cam.x * 0.08, 60)), y = snap(-30 + lim(cam.y * 0.05, 28));
   ctx.drawImage(bg, x, y);
   if (cityIdx === 9) for (let i = 0; i < litRings(); i++) ctx.drawImage(baked(...lightsKey(i)), x, y);
   if (cityIdx === 0 && !FX.reduced) { // Faro del Comercio laser, in fat pixels
     ctx.fillStyle = 'rgba(0,230,118,0.55)';
-    for (const o of [0, Math.PI]) for (let i = 8; i < 150; i++) if (i & 1) ctx.fillRect(snap(x + 336 + Math.cos(t * 0.8 + o) * i * 2), snap(y + 78 + Math.sin(t * 0.8 + o) * i * 0.5 - i * 0.3), 2, 2);
+    for (const o of [0, Math.PI]) for (let i = 8; i < 150; i++) if (i & 1) ctx.fillRect(snap(x + 336 + dx * 2 + Math.cos(t * 0.8 + o) * i * 2), snap(y + 78 + Math.sin(t * 0.8 + o) * i * 0.5 - i * 0.3), 2, 2);
   }
   for (let i = 0; i < 4; i++) { const c = baked('cloud' + cityIdx + i, () => bakeCloud(cityIdx, i)); ctx.drawImage(c, snap((t * (5 + i * 2) + i * 290 + cam.x * 0.12) % (CW + 260) - 200 + (cam.x * 0.12 < -400 ? 1200 : 0)), 44 + (i * 53) % 96); }
   if (G.weather === 'heat' && !FX.reduced) for (let i = 0; i < 22; i++) { // heat haze: only the far city trembles
@@ -2005,7 +2005,7 @@ function drawDiorama(ctx) {
   currentMap = titleMap ??= generateMap(0, 2);
   Object.assign(G, { cityIdx: 0, levelInCity: 2, rotation: 0, weather: null, camera: { x: 196, y: 96 }, installPoints: [], towers: titleMap.towers,
     signalArcs: titleMap.installPts.map(p => ({ from: { x: p.x, y: p.y, z: p.floors }, to: { x: p.tower.x, y: p.tower.y, z: p.tower.height }, quality: 'excellent' })) });
-  drawSky(ctx, 0); drawMap(ctx); drawSignalArcs(ctx);
+  drawSky(ctx, 0, 300); drawMap(ctx); drawSignalArcs(ctx); // the Faro del Comercio goes right: between WISP and RUNNER it read as a bar
   const top = titleMap.installPts[3], q = isoToScreen(top.x, top.y, top.floors);
   drawTechSprite(ctx, q.sx, q.sy + TILE_H / 2 + 4, 'front', 0, true, helmetIdx());
   Object.assign(G, keep); currentMap = map;
