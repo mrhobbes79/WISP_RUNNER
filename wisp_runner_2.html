@@ -25,6 +25,9 @@ canvas{display:block}
 const canvas = document.getElementById('gameCanvas');
 const ctx = canvas.getContext('2d');
 const CW = 960, CH = 640;
+const BOOTH = new URLSearchParams(location.search).get('booth') === '1';
+// The player's own save. Booth mode neither reads nor writes it
+function saves() { return BOOTH ? { getItem: () => null, setItem() {} } : localStorage; }
 
 // ── MODULE 1: CONSTANTS & STATE ──
 const TILE_W = 64, TILE_H = 32, TILE_Z = 28;
@@ -498,6 +501,7 @@ const GAME_KEYS = new Set([
   'KeyW','KeyA','KeyS','KeyD','KeyQ','KeyE','KeyH','KeyP','KeyL','KeyM'
 ]);
 document.addEventListener('keydown', e => {
+  if (BOOTH && booth.key(e)) return;
   if (!G.keys[e.code]) G.keysJust[e.code] = true;
   G.keys[e.code] = true;
   // Easter egg buffer
@@ -522,12 +526,13 @@ document.addEventListener('keydown', e => {
   // Only prevent default for game keys — leaves F5/F12/Cmd+R/inputs alone
   if (GAME_KEYS.has(e.code)) e.preventDefault();
 });
-document.addEventListener('keyup', e => { G.keys[e.code] = false; });
+document.addEventListener('keyup', e => { G.keys[e.code] = false; if (BOOTH) booth.keyup(e); });
 
 // Auto-pause when window loses focus (prevents background-running during demo/recording)
 window.addEventListener('blur', () => {
   G.keys = {}; // the keyup will go to another window
   G.keysJust = {};
+  if (BOOTH) booth.blur();
   if (ACTIVE_STATES.includes(G.state)) pauseGame();
 });
 
@@ -540,6 +545,156 @@ function justPressed(code) {
   if (G.keysJust[code]) { G.keysJust[code] = false; return true; }
   return false;
 }
+
+// ── MODULE 6B: BOOTH MODE ──
+const boothGame = {
+  key: 'boothWispRunner',
+  pad: { 1: 'Escape', 4: 'KeyQ', 5: 'KeyE', 9: 'KeyP' }, // the rest: arrows and SPACE
+  lang: () => ['EN', 'ES', 'PT'][G.lang],
+  setLang(code) { G.lang = LANG[code]; markLang(); },
+  turnLang: step => toggleLang(step),
+  score: () => G.score,
+  over: () => G.state === STATES.GAME_OVER,
+  end: () => gameOver(),
+  attract() { G.state = STATES.TITLE; stopBGM(); G.particles = []; G.notifications = []; },
+  help() { initAudio(); G.helpSeen = false; newGame(); },
+  play() { G.state = STATES.PLAYING; },
+  tick() {
+    G.hiScore = booth.board()[0]?.score || 0; // the HUD record is today's
+    if (booth.phase === 'play') G.timer = Math.ceil(booth.clock / 60); // one clock for the whole turn, not one per level
+  },
+};
+// Started by booth.command or booth.bat with ?booth=1. One loop for an unattended stand:
+// attract, help, a turn of 150 s, initials, attract. This block is the same in Spectrum Kong and
+// WISP Runner; what depends on the game is in boothGame, right below. Without the switch nothing here runs.
+const booth = !BOOTH ? null : (() => {
+  const TURN = 150 * 60, IDLE = 30 * 60, HOLD = 2 * 60, GUARD = 60; // steps of 1/60 s
+  const ABC = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+  const TEXT = { // EN, ES, PT
+    board: ["TODAY'S BOARD", 'TABLA DE HOY', 'RANKING DE HOJE'],
+    empty: ['Empty board. First place is open.', 'Tabla vacía. El primer lugar está libre.', 'Ranking vazio. O primeiro lugar está livre.'],
+    any: ['PRESS ANY KEY', 'PRESIONA CUALQUIER TECLA', 'APERTE QUALQUER TECLA'],
+    rank: ['#%N% TODAY', '#%N% HOY', '#%N% HOJE'],
+    initials: ['ENTER YOUR INITIALS', 'INGRESA TUS INICIALES', 'INSIRA SUAS INICIAIS'],
+    hint: ['Type or use the arrows. ENTER saves.', 'Escribe o usa las flechas. ENTER guarda.', 'Digite ou use as setas. ENTER salva.'],
+    timeUp: ["TIME'S UP", 'SE ACABÓ EL TIEMPO', 'ACABOU O TEMPO'],
+    staff: ['BOOTH STAFF', 'PERSONAL DEL STAND', 'EQUIPE DO ESTANDE'],
+    back: ['Back to the game', 'Volver al juego', 'Voltar ao jogo'],
+    clear: ["Clear today's board", 'Borrar la tabla de hoy', 'Apagar o ranking de hoje'],
+    sure: ['ENTER again to clear', 'ENTER otra vez para borrar', 'ENTER de novo para apagar'],
+    close: ['Close: Cmd+Q or Alt+F4', 'Cerrar: Cmd+Q o Alt+F4', 'Fechar: Cmd+Q ou Alt+F4'],
+    unsaved: ['The board is not being saved.', 'La tabla no se está guardando.', 'O ranking não está sendo salvo.'],
+  };
+  const held = new Set(), pad = new Map(), home = boothGame.lang();
+  let idle = 0, hold = 0, data = { rev: 0, days: {} }; // days: { '2027-03-10': [{ name, score }, ...] }
+  const me = {
+    phase: 'attract', // attract, help, play, over, initials
+    age: 0, // steps in this phase
+    clock: 0, timeUp: false, letters: [], slot: 0, saved: true,
+    staff: null, // open panel: { row, day, sure }
+    text: key => TEXT[key][['EN', 'ES', 'PT'].indexOf(boothGame.lang())],
+    time: () => { const s = Math.ceil(me.clock / 60); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; },
+    today: () => { const d = new Date(); return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(n => String(n).padStart(2, '0')).join('-'); },
+    dates: () => [me.today(), ...Object.keys(data.days).filter(d => d !== me.today()).sort().reverse()], // today first
+    board: (date = me.today()) => data.days[date] || [],
+    rank() { // place in today's top five, or 0; on ties the earlier score stays above
+      const score = boothGame.score(), place = me.board().filter(r => r.score >= score).length + 1;
+      return score > 0 && place <= 5 ? place : 0;
+    },
+    key(e) { // true: the game must not see this key
+      if (!e.metaKey && !(e.altKey && e.code === 'F4')) e.preventDefault(); // the ways to close stay
+      if (!e.repeat) idle = 0;
+      held.add(e.code);
+      if (/^(Control|Shift|Alt|Meta|OS|Audio|Media|F\d)|Lock$/.test(e.code)) return true;
+      if (me.phase === 'play' && !me.staff) return false;
+      const up = e.code === 'ArrowUp', down = e.code === 'ArrowDown', left = e.code === 'ArrowLeft', right = e.code === 'ArrowRight', enter = /Enter$/.test(e.code);
+      if (e.ctrlKey || e.altKey || e.metaKey || e.repeat && !(me.phase === 'initials' && (up || down))) return true;
+      if (me.staff) {
+        const s = me.staff, sure = s.sure; s.sure = false;
+        if (up || down) s.row = 1 - s.row;
+        else if (left) s.day = Math.min(s.day + 1, me.dates().length - 1); // older
+        else if (right) s.day = Math.max(s.day - 1, 0);
+        else if (e.code === 'Escape' || enter && s.row === 0) me.staff = null;
+        else if (enter && !sure) s.sure = true;
+        else if (enter) { delete data.days[me.today()]; s.day = 0; store(); }
+      } else if (me.phase === 'attract') {
+        if (left || right) boothGame.turnLang(left ? -1 : 1);
+        else { boothGame.help(); go('help'); }
+      } else if (me.phase === 'help') {
+        if (me.age >= GUARD) { boothGame.play(); me.clock = TURN; me.timeUp = false; go('play'); }
+      } else if (me.phase === 'over') {
+        if (me.age < GUARD) return true; // still hitting the keys of the game
+        if (me.rank()) { me.letters = ['A', 'A', 'A']; me.slot = 0; go('initials'); } else attract();
+      } else {
+        if (up || down) me.letters[me.slot] = ABC[(ABC.indexOf(me.letters[me.slot]) + (up ? 1 : ABC.length - 1)) % ABC.length];
+        else if (left || e.code === 'Backspace') me.slot = Math.max(0, me.slot - 1);
+        else if (right || e.code === 'Space' && me.slot < 2) me.slot = Math.min(2, me.slot + 1);
+        else if (enter || e.code === 'Space') { sign(); attract(); }
+        else if (/^[a-z0-9]$/i.test(e.key)) { me.letters[me.slot] = e.key.toUpperCase(); me.slot = Math.min(2, me.slot + 1); }
+      }
+      return true;
+    },
+    keyup(e) { if (/^(Meta|OS)/.test(e.code)) held.clear(); else held.delete(e.code); }, // macOS loses the keyups under Cmd
+    blur() { held.clear(); },
+    step() { // 60 times a second; true while the game itself must advance
+      readPads();
+      boothGame.tick();
+      me.age++;
+      idle = held.size && me.phase === 'play' && !me.staff ? 0 : idle + 1; // outside a turn, something lying on the keyboard is not a visitor
+      hold = held.has('KeyB') && [/^Control/, /^Shift/].every(k => [...held].some(c => k.test(c))) ? hold + 1 : 0;
+      if (hold === HOLD) me.staff = { row: 0, day: 0, sure: false };
+      if (idle >= IDLE) { if (me.phase === 'over' || me.phase === 'initials') sign(); attract(); } // a finished turn nobody signs stays as AAA
+      if (me.staff || me.phase !== 'play') return false;
+      if (--me.clock <= 0) { me.timeUp = true; boothGame.end(); }
+      if (boothGame.over()) go('over');
+      return me.phase === 'play';
+    },
+  };
+  function go(phase) { me.phase = phase; me.age = 0; }
+  function attract() { me.staff = null; me.clock = idle = 0; boothGame.attract(); boothGame.setLang(home); go('attract'); }
+  function sign() {
+    const place = me.rank(), name = me.phase === 'initials' ? me.letters.join('') : 'AAA';
+    if (!place) return;
+    const list = [...me.board()]; list.splice(place - 1, 0, { name, score: boothGame.score() });
+    data.days[me.today()] = list.slice(0, 5); store();
+  }
+  // Chrome writes localStorage to disk seconds later, so a crash right after a turn could lose it. A copy goes to
+  // IndexedDB, flushed at once; the newer of the two wins at start
+  function store() { data.rev++; local(); mirror(s => s.put(JSON.stringify(data), 'board')); }
+  function local() { try { localStorage.setItem(boothGame.key, JSON.stringify(data)); me.saved = true; } catch (e) { me.saved = false; } }
+  function mirror(run) {
+    try {
+      const open = indexedDB.open(boothGame.key);
+      open.onupgradeneeded = () => open.result.createObjectStore('copy');
+      open.onsuccess = () => { run(open.result.transaction('copy', 'readwrite', { durability: 'strict' }).objectStore('copy')); open.result.close(); };
+    } catch (e) {}
+  }
+  function load(json) { // anything that is not a board is left out
+    try {
+      const d = JSON.parse(json); if (!(d.rev >= data.rev)) return;
+      data = { rev: d.rev, days: Object.fromEntries(Object.entries(d.days).filter(([day, list]) => /^\d{4}-\d\d-\d\d$/.test(day) && Array.isArray(list))
+        .map(([day, list]) => [day, list.filter(r => r && /^[A-Z0-9]{3}$/.test(r.name) && Number.isFinite(r.score)).slice(0, 5)])) };
+    } catch (e) {}
+  }
+  // Gamepad: presses the same keys. ponytail: standard layout only; a pad Chrome does not recognise needs its own map
+  function readPads() {
+    const now = new Set();
+    for (const p of navigator.getGamepads?.() || []) if (p) {
+      p.buttons.forEach((b, i) => { if (b.pressed) now.add(boothGame.pad[i] || { 12: 'ArrowUp', 13: 'ArrowDown', 14: 'ArrowLeft', 15: 'ArrowRight' }[i] || 'Space'); });
+      const [x = 0, y = 0] = p.axes;
+      if (x < -0.5) now.add('ArrowLeft'); if (x > 0.5) now.add('ArrowRight'); if (y < -0.5) now.add('ArrowUp'); if (y > 0.5) now.add('ArrowDown');
+    }
+    const send = (type, code, repeat) => document.dispatchEvent(new KeyboardEvent(type, { code, key: code, repeat }));
+    for (const code of pad.keys()) if (!now.has(code)) { pad.delete(code); send('keyup', code); }
+    for (const code of now) { const n = pad.get(code) || 0; pad.set(code, n + 1); if (!n || n > 24 && n % 6 === 0) send('keydown', code, n > 0); }
+  }
+  try { load(localStorage.getItem(boothGame.key)); } catch (e) {}
+  local(); // tells at once whether the board can be saved
+  mirror(s => { const get = s.get('board'); get.onsuccess = () => { load(get.result); local(); }; });
+  document.documentElement.style.cursor = 'none';
+  window.addEventListener('contextmenu', e => e.preventDefault());
+  return me;
+})();
 
 // ── MODULE 7: TECHNICIAN ──
 const tech = {
@@ -1291,7 +1446,7 @@ function startLevel(cityIdx, levelInCity) {
   G.notifications = [];
   G.weather = null;
   G.competitors = [];
-  G.timer = 60 + 30 * (3 - Math.min(levelInCity, 2)) - cityIdx * 2;
+  G.timer = BOOTH ? Math.ceil((booth.clock || 9000) / 60) : 60 + 30 * (3 - Math.min(levelInCity, 2)) - cityIdx * 2;
   G.timerMax = G.timer;
   G.shakeTimer = 0;
   G.flash = 0;
@@ -1379,12 +1534,12 @@ function saveGame() {
     langChosen: G.langChosen,
     fxReduced: FX.choice,
   };
-  try { localStorage.setItem('wisprunner_save', JSON.stringify(data)); } catch(e) {} // storage blocked or full: play on without saving
+  try { saves().setItem('wisprunner_save', JSON.stringify(data)); } catch(e) {} // storage blocked or full: play on without saving
 }
 
 function loadGame() {
   try {
-    const data = JSON.parse(localStorage.getItem('wisprunner_save'));
+    const data = JSON.parse(saves().getItem('wisprunner_save'));
     if (data) {
       // The save is editable by anyone: clamp every field to its valid range
       const int = (v, min, max, def) => Number.isFinite(v) ? Math.max(min, Math.min(max, Math.floor(v))) : def;
@@ -1923,7 +2078,7 @@ function glyph(ch) { // { w, px: [x, y] on a 12-row cell whose baseline is row 9
   const x0 = base >= '0' && base <= '9' ? 0 : Math.min(...px.map(q => q[0])), x1 = base >= '0' && base <= '9' ? 4 : Math.max(...px.map(q => q[0])); // digits keep one width: counters do not jump
   return glyphs[ch] = px.length ? { w: x1 - x0 + 1, px: px.map(([x, y]) => [x - x0, y]) } : { w: 3, px };
 }
-const bold = o => o.s > 1 || o.b ? 1 : 0;
+const bold = o => o.b ?? o.s > 1 ? 1 : 0;
 function textWidth(str, o = {}) { return ([...str].reduce((n, ch) => n + glyph(ch).w + 1 + bold(o), -1)) * (o.s || 1) * 2; }
 function bakeText(str, o) {
   const s = o.s || 1, fat = bold(o); let w = textWidth(str, o) / s / 2, h = 12, m = new Uint8Array(w * h), x = 0;
@@ -2014,7 +2169,7 @@ function drawDiorama(ctx) {
 // ── MODULE 16: HUD ──
 const langButton = document.getElementById('langButton'); // invisible button over the painted [ES] plate
 function drawHUD(ctx) {
-  const on = ACTIVE_STATES.includes(G.state);
+  const on = ACTIVE_STATES.includes(G.state) || BOOTH && booth.phase === 'play' && G.state !== STATES.INSTRUCTIONS; // at a stand the clock is always in sight
   langButton.style.display = on ? 'block' : 'none';
   if (!on) return;
   ctx.drawImage(baked('bar', () => bakePanel(CW / 2, 20, 0)), 0, 0); ctx.drawImage(baked('bar', () => null), 0, CH - 40);
@@ -2124,6 +2279,9 @@ function drawTitleScreen(ctx) {
   const logo = { s: 4, ramp: 'gold', o: 1, deep: 4 };
   say(ctx, 'WISP RUNNER', 40, 116, logo);
   say(ctx, T('subtitle'), 42, 156, { b: 1, o: 1 });
+  ctx.fillStyle = C.ink; ctx.fillRect(0, CH - 30, CW, 30);
+  say(ctx, T('copyright'), CW / 2, CH - 8, { a: 'center', c: C.soft });
+  if (BOOTH) return drawBoothStart(ctx);
 
   // Menu
   const items = titleItems(), x = 40, y = 186, w = 372;
@@ -2134,6 +2292,11 @@ function drawTitleScreen(ctx) {
     say(ctx, T(key), x + 52, row + 24, { b: 1, c: on ? '#ffffff' : C.soft });
   });
   const ly = y + items.length * 38 + 42;
+  drawLangs(ctx, x, ly, w);
+  say(ctx, T('press'), x + w / 2, ly + 34, { a: 'center', c: blink() });
+}
+
+function drawLangs(ctx, x, ly, w) {
   ctx.fillStyle = '#4a6cb4'; ctx.fillRect(x + 12, ly - 24, w - 24, 2);
   say(ctx, '←', x + 24, ly, { c: C.cyan }); say(ctx, '→', x + 214, ly, { c: C.cyan });
   ['EN', 'ES', 'PT'].forEach((l, i) => {
@@ -2141,10 +2304,56 @@ function drawTitleScreen(ctx) {
     if (G.lang === i) { ctx.fillStyle = C.cyan; ctx.fillRect(lx - 20, ly - 20, 40, 26); }
     say(ctx, l, lx, ly, { a: 'center', b: 1, c: G.lang === i ? C.ink : C.soft });
   });
-  say(ctx, T('press'), x + w / 2, ly + 34, { a: 'center', c: blink() });
+}
 
-  ctx.fillStyle = C.ink; ctx.fillRect(0, CH - 30, CW, 30);
-  say(ctx, T('copyright'), CW / 2, CH - 8, { a: 'center', c: C.soft });
+// Booth mode screens
+function boardRows(ctx, list, x, y, w, gap) {
+  if (!list.length) return wrap(booth.text('empty'), w).forEach((l, i) => say(ctx, l, x, y + gap + i * 26));
+  list.forEach((r, i) => {
+    const o = { b: 1, c: i ? C.cream : C.warn };
+    say(ctx, `${i + 1}`, x, y + i * gap, { b: 1, c: i ? C.soft : C.warn }); say(ctx, r.name, x + 36, y + i * gap, o);
+    say(ctx, r.score.toLocaleString('en-US'), x + w, y + i * gap, { ...o, a: 'right' });
+  });
+}
+function drawBoothStart(ctx) { // today's board takes the place of the menu
+  const x = 40, y = 186, w = 372;
+  panel(ctx, x, y, w, 284);
+  say(ctx, booth.text('board'), x + 24, y + 36, { b: 1, c: C.warn });
+  boardRows(ctx, booth.board(), x + 24, y + 70, w - 48, 31);
+  drawLangs(ctx, x, y + 232, w);
+  say(ctx, booth.text('any'), x + w / 2, y + 264, { a: 'center', b: 1, c: blink() });
+}
+function drawInitials(ctx) {
+  drawDiorama(ctx); dim(ctx);
+  const w = 560, x = (CW - w) / 2, y = 150, cx = CW / 2;
+  panel(ctx, x, y, w, 340);
+  say(ctx, booth.text('rank').replace('%N%', booth.rank()), cx, y + 66, { a: 'center', s: 2, b: 0, c: C.warn }); // thin: in bold the # fills up
+  say(ctx, G.score.toLocaleString('en-US'), cx, y + 100, { a: 'center', b: 1 });
+  say(ctx, booth.text('initials'), cx, y + 138, { a: 'center' });
+  booth.letters.forEach((ch, i) => {
+    const on = i === booth.slot, bx = cx - 112 + i * 80, by = y + 176;
+    ctx.fillStyle = on ? C.cyan : C.soft; ctx.fillRect(bx, by, 64, 76); ctx.fillStyle = C.ink; ctx.fillRect(bx + 2, by + 2, 60, 72);
+    say(ctx, ch, bx + 32, by + 52, { a: 'center', s: 2, c: on ? C.warn : C.cream });
+    if (on) for (let k = 0; k < 6; k++) { ctx.fillStyle = C.cyan; ctx.fillRect(bx + 30 - k * 2, by - 18 + k * 2, 4 + k * 4, 2); ctx.fillRect(bx + 30 - k * 2, by + 92 - k * 2, 4 + k * 4, 2); }
+  });
+  say(ctx, booth.text('hint'), cx, y + 310, { a: 'center', c: C.soft });
+}
+function drawStaff(ctx) {
+  dim(ctx);
+  const s = booth.staff, w = 520, x = (CW - w) / 2, y = 90, cx = CW / 2, dates = booth.dates(), date = dates[s.day];
+  panel(ctx, x, y, w, 460, booth.text('staff'));
+  say(ctx, date, cx, y + 76, { a: 'center', b: 1, c: C.cyan });
+  if (s.day < dates.length - 1) say(ctx, '←', cx - 110, y + 76, { c: C.cyan });
+  if (s.day > 0) say(ctx, '→', cx + 96, y + 76, { c: C.cyan });
+  boardRows(ctx, booth.board(date), x + 90, y + 116, w - 180, 28);
+  ctx.fillStyle = '#4a6cb4'; ctx.fillRect(x + 12, y + 250, w - 24, 2);
+  [booth.text('back'), booth.text(s.sure ? 'sure' : 'clear')].forEach((label, i) => {
+    const on = s.row === i, row = y + 264 + i * 44;
+    if (on) { ctx.fillStyle = C.cyan; ctx.fillRect(x + 12, row, w - 24, 38); }
+    say(ctx, label, x + 36, row + 26, { b: 1, c: on ? C.ink : C.cream });
+  });
+  say(ctx, booth.text('close'), x + 36, y + 378, { b: 1, c: C.soft });
+  if (!booth.saved) say(ctx, booth.text('unsaved'), cx, y + 428, { a: 'center', b: 1, c: C.bad });
 }
 
 function drawConfirmNew(ctx) {
@@ -2264,8 +2473,9 @@ function drawGameOver(ctx) {
   panel(ctx, x, y, w, 224);
   say(ctx, T('gameOver'), CW / 2, y + 72, { a: 'center', s: 2, c: C.bad });
   say(ctx, `${T('score')}: ${G.score.toLocaleString()}`, CW / 2, y + 116, { a: 'center', b: 1 });
-  say(ctx, `★ HI: ${G.hiScore.toLocaleString()}`, CW / 2, y + 146, { a: 'center', c: C.warn });
-  say(ctx, T('press'), CW / 2, y + 194, { a: 'center', c: blink() });
+  if (!BOOTH) say(ctx, `★ HI: ${G.hiScore.toLocaleString()}`, CW / 2, y + 146, { a: 'center', c: C.warn });
+  else if (booth.timeUp) say(ctx, booth.text('timeUp'), CW / 2, y + 150, { a: 'center', b: 1, c: C.warn });
+  if (!BOOTH || booth.age > 60) say(ctx, BOOTH ? booth.text('any') : T('press'), CW / 2, y + 194, { a: 'center', c: blink() });
 }
 
 function drawPaused(ctx) {
@@ -2273,7 +2483,7 @@ function drawPaused(ctx) {
   panel(ctx, CW / 2 - 190, 230, 380, 170);
   say(ctx, T('paused'), CW / 2, 292, { a: 'center', s: 2 });
   say(ctx, T('resume'), CW / 2, 336, { a: 'center', c: C.soft });
-  say(ctx, T('quitMenu'), CW / 2, 366, { a: 'center', c: C.soft });
+  if (!BOOTH) say(ctx, T('quitMenu'), CW / 2, 366, { a: 'center', c: C.soft });
 }
 
 function drawInstructions(ctx) {
@@ -2307,7 +2517,9 @@ function drawInstructions(ctx) {
     const gx = 40 + i * 298; ctx.fillStyle = c; ctx.fillRect(gx, 554, 270, 4);
     say(ctx, range, gx, 580, { c }); say(ctx, `${T(q)} ${mult}`, gx + 270, 580, { a: 'right', c });
   });
-  say(ctx, 'H / ESC / ENTER', CW / 2, 614, { a: 'center', c: blink() });
+  const first = BOOTH && booth.phase === 'help';
+  say(ctx, first ? booth.text('any') : 'H / ESC / ENTER', CW / 2, 614, { a: 'center', c: blink() });
+  if (BOOTH && !first) say(ctx, booth.time(), x + w - 24, y + 30, { a: 'right', b: 1, c: C.warn }); // help opened during the turn: the clock goes on
 }
 
 // ── MODULE 20: GAME UPDATE ──
@@ -2315,6 +2527,7 @@ function update() {
   // Screen effects decay in every state
   if (G.shakeTimer > 0) G.shakeTimer -= G.dt;
   if (G.flash > 0) G.flash -= G.dt * 4;
+  if (BOOTH && !booth.step()) return booth.staff || updateParticles();
 
   if (justPressed('KeyL')) toggleLang();
   // In PLAYING, ALIGNING and NEGOTIATING, ESC keeps its own meaning
@@ -2345,6 +2558,8 @@ function update() {
         if (nextLevelInCity < cityLevels.length) {
           // Advance to next level in same city
           startLevel(G.cityIdx, nextLevelInCity);
+        } else if (BOOTH) { // no map between cities
+          if (G.cityIdx < 9) startLevel(G.cityIdx + 1, 0); else gameOver();
         } else {
           // All city levels done — go to city select
           openCitySelect(Math.min(G.cityIdx + 1, 9));
@@ -2361,7 +2576,7 @@ function update() {
       break;
     case STATES.PAUSED:
       if (justPressed('Escape') || justPressed('KeyP')) G.state = G.pausedState;
-      if (justPressed('KeyM')) {
+      if (!BOOTH && justPressed('KeyM')) {
         stopBGM();
         G.hiScore = Math.max(G.hiScore, G.score);
         saveGame();
@@ -2501,7 +2716,7 @@ function updateCitySelect() {
 
 function updatePlaying() {
   // Timer
-  G.timer -= G.dt;
+  if (!BOOTH) G.timer -= G.dt;
   if (G.timer <= 0) {
     G.timer = 0;
     G.lives--;
@@ -2608,7 +2823,8 @@ function render() {
     );
   }
 
-  switch (G.state) {
+  if (BOOTH && booth.phase === 'initials') drawInitials(ctx);
+  else switch (G.state) {
     case STATES.TITLE:
       drawTitleScreen(ctx);
       break;
@@ -2670,6 +2886,7 @@ function render() {
 
   drawHUD(ctx);
   drawAlignPanel(ctx);
+  if (BOOTH && booth.staff) drawStaff(ctx);
 }
 
 // ── MODULE 22: GAME LOOP ──
