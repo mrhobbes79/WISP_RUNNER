@@ -18,10 +18,15 @@ while true; do
   rm -f "$DATA"/Singleton* # left by a crash, it can stop Chrome from opening
   clear
   echo "WISP RUNNER"
-  echo "ES Para cerrar: manten Cmd+Q y luego S en esta ventana."
-  echo "EN To close: hold Cmd+Q, then S in this window."
-  echo "PT Para fechar: segure Cmd+Q e depois S nesta janela."
-  "$CHROME" --kiosk --no-first-run --no-default-browser-check --hide-crash-restore-bubble --disable-features=Translate --autoplay-policy=no-user-gesture-required --user-data-dir="$DATA" "$URL" >/dev/null 2>&1
+  echo
+  echo "ES No cierres esta ventana. Panel del personal: Ctrl+Shift+B 2 s."
+  echo "   Para cerrar: manten Cmd+Q y luego S en esta ventana."
+  echo "EN Do not close this window. Staff panel: Ctrl+Shift+B 2 s."
+  echo "   To close: hold Cmd+Q, then S in this window."
+  echo "PT Nao feche esta janela. Painel da equipe: Ctrl+Shift+B 2 s."
+  echo "   Para fechar: segure Cmd+Q e depois S nesta janela."
+  "$CHROME" --kiosk --no-first-run --no-default-browser-check --hide-crash-restore-bubble --disable-search-engine-choice-screen --noerrdialogs --disable-features=Translate --autoplay-policy=no-user-gesture-required --user-data-dir="$DATA" "$URL" >/dev/null 2>&1
+  open -b "${__CFBundleIdentifier:-com.apple.Terminal}" # this window to the front, so that S arrives here
   echo
   echo "ES Se abre otra vez en 5 s. S: parar."
   echo "EN Opens again in 5 s. S: stop."

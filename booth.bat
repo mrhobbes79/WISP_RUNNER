@@ -31,10 +31,14 @@ exit /b
 :loop
 cls
 echo WISP RUNNER
-echo ES Para cerrar: Alt+F4 y luego S en esta ventana.
-echo EN To close: Alt+F4, then S in this window.
-echo PT Para fechar: Alt+F4 e depois S nesta janela.
-start "" /wait "%CHROME%" --kiosk --no-first-run --no-default-browser-check --hide-crash-restore-bubble --disable-features=Translate --autoplay-policy=no-user-gesture-required --user-data-dir="%DATA%" "%URL%"
+echo.
+echo ES No cierres esta ventana. Panel del personal: Ctrl+Shift+B 2 s.
+echo    Para cerrar: Alt+F4 y luego S en esta ventana.
+echo EN Do not close this window. Staff panel: Ctrl+Shift+B 2 s.
+echo    To close: Alt+F4, then S in this window.
+echo PT Nao feche esta janela. Painel da equipe: Ctrl+Shift+B 2 s.
+echo    Para fechar: Alt+F4 e depois S nesta janela.
+start "" /wait "%CHROME%" --kiosk --no-first-run --no-default-browser-check --hide-crash-restore-bubble --disable-search-engine-choice-screen --noerrdialogs --disable-features=Translate --autoplay-policy=no-user-gesture-required --user-data-dir="%DATA%" "%URL%"
 echo.
 echo ES Se abre otra vez en 5 s. S: parar.
 echo EN Opens again in 5 s. S: stop.

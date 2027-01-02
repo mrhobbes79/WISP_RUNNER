@@ -232,6 +232,7 @@ console.log('ok  language from the link');
   for (const key of ['press', 'back', 'selectCity']) fits(key, 296);
   for (const key of ['alignTitle', 'signalStrength', 'lockAntenna']) fits(key, 276);
   CITY_DATA.forEach(c => c.name.forEach(n => assert(textWidth(n, { b: 1 }) <= 296, n)));
+  for (let n = 1; n < 5; n++) fits('boothStep' + n, 720, { s: 2, b: 0 });
   fits('levelClear', 580, { s: 2 }); fits('gameOver', 500, { s: 2 }); fits('allExcellent', 540); fits('eeMichelada', 944, { b: 1 }); fits('copyright', 840); fits('eraseConfirm', 590); fits('climbPrompt', 344); fits('windWarn', 312); fits('target', 272); fits('locked', 200, { b: 1 }); fits('cleared', 200); fits('climbMiss', 200, { b: 1 }); for (const key of ['tooLow', 'tooHigh']) fits(key, 200, { b: 1 });
   console.log('ok  texts');
 }
@@ -310,15 +311,16 @@ const stand = {
     s.tap = (code, key = code, more = {}) => { s.fire('keydown', { code, key, ...more }); s.step(2); s.fire('keyup', { code, key }); };
     s.begin = () => { s.tap('KeyJ', 'j'); s.step(60); s.tap('KeyJ', 'j'); assert.strictEqual(s.b.phase, 'play'); return s; };
     s.finish = score => { s.begin(); s.setScore(score); s.end(); s.step(61); assert.strictEqual(s.b.phase, 'over'); return s; };
+    s.sign = () => { s.tap('KeyJ', 'j'); s.step(60); };
     s.names = date => s.b.board(date).map(r => r.name + r.score).join(' ');
     return s;
   };
   // The player's own saves: not read, not written. Without the switch there is no booth at all
   {
-    const own = stand.own, store = { ...own }, s = open({ store }); s.finish(500); s.tap('KeyJ', 'j'); s.tap('KeyZ', 'z'); s.tap('Enter'); s.step(1900);
+    const own = stand.own, store = { ...own }, s = open({ store }); s.finish(500); s.sign(); s.tap('KeyZ', 'z'); s.tap('Enter'); s.step(1900);
     assert.deepStrictEqual({ ...store, [KEY]: undefined }, { ...own, [KEY]: undefined }); assert.deepStrictEqual([...new Set(s.used)], [KEY]); assert.strictEqual(s.names(), 'ZAA500');
     for (const search of ['', '?lang=es', '?booth=0', '?booth=']) { const off = stand.boot({ search, store: { ...own } }); off.step(5); assert.strictEqual(off.booth, null, search); assert(!off.used.includes(KEY), search); }
-    const broken = open({ blocked: true }); broken.finish(500); broken.tap('KeyJ', 'j'); broken.tap('Enter'); assert.deepStrictEqual([broken.b.saved, broken.names(), broken.b.phase], [false, 'AAA500', 'attract']);
+    const broken = open({ blocked: true }); broken.finish(500); broken.sign(); broken.tap('Enter'); assert.deepStrictEqual([broken.b.saved, broken.names(), broken.b.phase], [false, 'AAA500', 'attract']);
     for (const junk of ['{oops', '7', 'null', '{"rev":1}', '{"rev":1,"days":{"2027-03-10":[{"name":"<b>","score":9},{"name":"OKK","score":"x"},null],"__proto__":[]}}']) assert.strictEqual(open({ store: { [KEY]: junk } }).names(), '', junk);
     console.log('ok   booth: own saves untouched, off without the switch');
   }
@@ -332,7 +334,7 @@ const stand = {
   console.log(`ok   booth: 150 s in ${stand.turnStates.join(', ')}`);
   // 30 s without keys: attract, in the language of the launcher, from every screen. A finished turn stays as AAA; one left halfway does not count
   {
-    const screens = { attract: s => s, help: s => { s.tap('KeyJ', 'j'); return s; }, over: s => s.finish(700), initials: s => { s.finish(700); s.tap('KeyJ', 'j'); return s; }, staff: s => { s.begin(); s.combo(); assert(s.b.staff); return s; } };
+    const screens = { attract: s => s, help: s => { s.tap('KeyJ', 'j'); return s; }, over: s => s.finish(700), initials: s => { s.finish(700); s.sign(); return s; }, staff: s => { s.begin(); s.combo(); assert(s.b.staff); return s; } };
     for (const state of stand.turnStates) screens[state] = s => { s.begin(); s.setScore(700); s.goto(state); return s; };
     for (const name in screens) {
       const s = open(); s.tap('ArrowRight'); assert.strictEqual(s.lang(), 'PT'); screens[name](s); s.tap('F13'); // the last key
@@ -346,16 +348,16 @@ const stand = {
   // Top five, ties below, arrows only, and a new day starts empty with the old one still readable
   {
     const store = {}, s = open({ store });
-    for (const n of [500, 400, 300, 200, 100]) { s.finish(n); s.tap('KeyJ', 'j'); assert.strictEqual(s.b.phase, 'initials'); s.tap('ArrowUp'); s.tap('ArrowRight'); s.tap('ArrowDown'); s.tap('Space'); s.tap('ArrowDown'); s.tap('Space'); assert.strictEqual(s.b.phase, 'attract'); }
+    for (const n of [500, 400, 300, 200, 100]) { s.finish(n); s.tap('KeyJ', 'j'); for (let i = 0; i < 5; i++) s.tap('Space'); assert.deepStrictEqual([s.b.phase, s.b.slot], ['initials', 0], 'still hitting SPACE'); s.step(60); s.tap('ArrowUp'); s.tap('ArrowRight'); s.tap('ArrowDown'); s.tap('Space'); s.tap('ArrowDown'); s.tap('Space'); assert.strictEqual(s.b.phase, 'attract'); }
     assert.strictEqual(s.names(), 'B99500 B99400 B99300 B99200 B99100');
     for (const n of [50, 100]) { s.finish(n); s.tap('KeyJ', 'j'); assert.strictEqual(s.b.phase, 'attract', 'sixth'); }
-    s.finish(400); assert.strictEqual(s.b.rank(), 3); s.tap('KeyJ', 'j'); for (const c of 'r2d') s.tap('Key', c); s.tap('Enter'); assert.strictEqual(s.names(), 'B99500 B99400 R2D400 B99300 B99200');
+    s.finish(400); assert.strictEqual(s.b.rank(), 3); s.sign(); for (const c of 'r2d') s.tap('Key', c); assert.strictEqual(s.b.withPlayer().map(r => r.name).join(), 'B99,B99,R2D,B99,B99'); s.tap('Enter'); assert.strictEqual(s.b.lit(), 2); s.step(480); assert.strictEqual(s.b.lit(), -1); assert.strictEqual(s.names(), 'B99500 B99400 R2D400 B99300 B99200');
     assert.strictEqual(open({ store }).names(), s.names(), 'after a restart');
-    s.now(T0 + DAY); s.step(1); assert.strictEqual(s.names(), ''); s.finish(10); s.tap('KeyJ', 'j'); s.tap('Enter');
+    s.now(T0 + DAY); s.step(1); assert.strictEqual(s.names(), ''); s.finish(10); s.sign(); s.tap('Enter');
     assert.deepStrictEqual([s.names(), s.b.dates().join(), s.names('2027-03-10').length], ['AAA10', '2027-03-11,2027-03-10', 34]);
     // Staff panel: 2 s, two ENTERs, only today
     s.combo(100); assert(!s.b.staff); s.combo(); assert(s.b.staff); s.tap('ArrowLeft'); assert.strictEqual(s.b.staff.day, 1);
-    s.tap('ArrowDown'); s.tap('Enter'); s.tap('ArrowDown'); s.tap('ArrowDown'); s.tap('Enter'); assert.strictEqual(s.names(), 'AAA10', 'one ENTER, twice interrupted'); s.tap('Enter'); assert.deepStrictEqual([s.names(), s.names('2027-03-10').length], ['', 34]);
+    s.tap('ArrowDown'); s.tap('Enter'); s.tap('ArrowDown'); s.tap('ArrowDown'); s.tap('Enter'); assert.strictEqual(s.names(), 'AAA10', 'one ENTER, twice interrupted'); s.tap('ArrowLeft'); s.tap('Enter'); assert.deepStrictEqual([s.b.staff.sure, s.b.staff.day], [true, 0], 'what will be cleared is on screen'); s.tap('Enter'); assert.deepStrictEqual([s.names(), s.names('2027-03-10').length], ['', 34]);
     s.tap('Escape'); assert.deepStrictEqual([s.b.staff, s.b.phase], [null, 'attract']);
     s.begin(); const c = s.b.clock; s.combo(); const frozen = s.b.clock; s.step(300); assert.strictEqual(s.b.clock, frozen); s.tap('Enter'); s.step(5); assert(s.b.clock < frozen && s.b.phase === 'play' && frozen < c);
     console.log('ok   booth: board, initials, new day, staff panel');
@@ -366,7 +368,7 @@ const stand = {
     const s = open(), press = (i, axes = [0, 0]) => { s.pads([{ buttons: Array.from({ length: 17 }, (_, k) => ({ pressed: k === i })), axes }]); s.step(3); s.pads([]); s.step(3); };
     press(8); assert.strictEqual(s.b.phase, 'help'); s.step(60); press(0); assert.strictEqual(s.b.phase, 'play');
     press(9); assert(s.paused()); press(9); assert(!s.paused());
-    s.setScore(900); s.end(); s.step(61); press(0); press(-1, [0, -1]); press(0); press(13); press(0); press(0); assert.strictEqual(s.names(), 'B9A900');
+    s.setScore(900); s.end(); s.step(61); press(0); assert.match(s.b.hint(), /ENTER \/ A/); s.step(60); press(-1, [0, -1]); press(0); press(13); press(0); press(0); assert.strictEqual(s.names(), 'B9A900'); assert(!s.b.padUsed);
     console.log('ok   booth: codes off, gamepad');
   }
 }
@@ -376,8 +378,8 @@ const stand = {
   const s = stand.boot({}), b = s.b0, { G } = b; b.press('KeyJ'); s.step(60); b.press('KeyJ');
   assert.strictEqual(play(b), 'LEVEL_CLEAR'); const left = s.booth.clock; s.step(245); assert.deepStrictEqual([b.state, G.level, G.timer], ['PLAYING', 2, Math.ceil(s.booth.clock / 60)]); assert(s.booth.clock === left - 245);
   for (G.cityIdx = 0; G.cityIdx < 9;) { const c = G.cityIdx; b.g.startLevel(c, 2); b.g.levelComplete(); s.step(245); assert.deepStrictEqual([b.state, G.cityIdx, G.levelInCity], ['PLAYING', c + 1, 0]); s.booth.clock = 9000; s.fire('keydown', { code: 'KeyZ', key: 'z' }); s.fire('keyup', { code: 'KeyZ', key: 'z' }); }
-  b.g.gameOver(); s.step(62); for (let i = 0; i < 2; i++) b.press('KeyJ'); b.press('Enter'); assert.strictEqual(s.booth.phase, 'attract'); b.press('KeyJ'); assert.deepStrictEqual([G.score, G.level, G.careerXP, G.lives], [0, 1, 0, 3]);
+  b.g.gameOver(); s.step(62); b.press('KeyJ'); s.step(60); b.press('Enter'); assert.strictEqual(s.booth.phase, 'attract'); b.press('KeyJ'); assert.deepStrictEqual([G.score, G.level, G.careerXP, G.lives], [0, 1, 0, 3]);
   const wide = (key, width, o) => b.STRINGS && ['EN', 'ES', 'PT'].forEach((_, i) => { G.lang = i; const t = s.booth.text(key); assert(b.textWidth(t, o) <= width, `${key}: ${t}`); for (const ch of t) assert(b.GLYPHS[ch] || /[ -~]/.test(ch.normalize('NFD')[0]), ch); });
-  for (const [key, width, o] of [['board', 324, { b: 1 }], ['any', 348, { b: 1 }], ['initials', 520], ['hint', 520], ['timeUp', 480, { b: 1 }], ['staff', 480, { b: 1 }], ['back', 460, { b: 1 }], ['clear', 460, { b: 1 }], ['sure', 460, { b: 1 }], ['close', 460, { b: 1 }], ['unsaved', 490, { b: 1 }]]) wide(key, width, o);
+  for (const [key, width, o] of [['board', 324, { b: 1 }], ['any', 820, { s: 2 }], ['initials', 560], ['hint', 530],  ['timeUp', 480, { b: 1 }], ['staff', 480, { b: 1 }], ['back', 460, { b: 1 }], ['clear', 460, { b: 1 }], ['sure', 460, { b: 1 }], ['close', 540], ['stop', 540], ['unsaved', 490, { b: 1 }]]) wide(key, width, o);
   console.log('ok   booth: chained levels, clean next turn, texts');
 }

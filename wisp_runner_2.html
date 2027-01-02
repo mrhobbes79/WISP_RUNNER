@@ -97,6 +97,12 @@ const G = {
 
 // ── MODULE 2: LANGUAGE ──
 const STRINGS = {
+  // First help at a stand (booth mode)
+  boothHelp: ['HOW TO PLAY', 'CÓMO JUGAR', 'COMO JOGAR'],
+  boothStep1: ['Arrows: move', 'Flechas: muévete', 'Setas: mova-se'],
+  boothStep2: ['SPACE by the building: climb', 'ESPACIO junto al edificio: sube', 'ESPAÇO junto ao prédio: suba'],
+  boothStep3: ['Arrows: aim the antenna', 'Flechas: apunta la antena', 'Setas: aponte a antena'],
+  boothStep4: ['SPACE with strong signal: lock', 'ESPACIO con señal fuerte: fija', 'ESPAÇO com sinal forte: fixe'],
   title: ['WISP RUNNER', 'WISP RUNNER', 'WISP RUNNER'],
   subtitle: ['Build the Network. Conquer the City.', 'Construye la Red. Conquista la Ciudad.', 'Construa a Rede. Conquiste a Cidade.'],
   newGame: ['NEW GAME', 'NUEVA PARTIDA', 'NOVO JOGO'],
@@ -366,10 +372,11 @@ function generateMap(cityIdx, levelInCity) {
 }
 
 // ── MODULE 5: AUDIO ENGINE ──
-let audioCtx = null;
+let audioCtx = null, speaker;
 function initAudio() {
   if (!audioCtx) {
     audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    speaker = audioOut(audioCtx);
   }
   if (audioCtx.state === 'suspended') {
     audioCtx.resume();
@@ -385,7 +392,7 @@ function playTone(freq, duration, type = 'square', vol = 0.08) {
   gain.gain.setValueAtTime(vol, audioCtx.currentTime);
   gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
   osc.connect(gain);
-  gain.connect(audioCtx.destination);
+  gain.connect(speaker);
   osc.start();
   osc.stop(audioCtx.currentTime + duration);
 }
@@ -412,7 +419,7 @@ function sfx(name) {
       const filt = audioCtx.createBiquadFilter();
       filt.type = 'lowpass'; filt.frequency.value = 300;
       const g = audioCtx.createGain(); g.gain.value = 0.15;
-      src.connect(filt); filt.connect(g); g.connect(audioCtx.destination);
+      src.connect(filt); filt.connect(g); g.connect(speaker);
       src.start();
       break;
     }
@@ -427,7 +434,7 @@ function sfx(name) {
       const filt = audioCtx.createBiquadFilter(); filt.type='bandpass'; filt.frequency.value=800; filt.Q.value=2;
       const g = audioCtx.createGain(); g.gain.setValueAtTime(0.04,audioCtx.currentTime);
       g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime+2);
-      src.connect(filt); filt.connect(g); g.connect(audioCtx.destination); src.start();
+      src.connect(filt); filt.connect(g); g.connect(speaker); src.start();
       break;
     }
     case 'select': playTone(660, 0.08, 'sine', 0.06); break;
@@ -441,7 +448,7 @@ function sfx(name) {
       const filt = audioCtx.createBiquadFilter(); filt.type='bandpass'; filt.frequency.value=3000; filt.Q.value=0.5;
       const g = audioCtx.createGain(); g.gain.value = 0.03;
       g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime+2);
-      src.connect(filt); filt.connect(g); g.connect(audioCtx.destination); src.start();
+      src.connect(filt); filt.connect(g); g.connect(speaker); src.start();
       break;
     }
   }
@@ -478,7 +485,7 @@ function startBGM(cityIdx) {
     osc.frequency.value = freq * (Math.random() > 0.7 ? 0.5 : 1);
     gain.gain.setValueAtTime(0.03, audioCtx.currentTime);
     gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + noteLen * 0.9);
-    osc.connect(gain); gain.connect(audioCtx.destination);
+    osc.connect(gain); gain.connect(speaker);
     osc.start(); osc.stop(audioCtx.currentTime + noteLen);
     noteIdx++;
   }
@@ -549,6 +556,7 @@ function justPressed(code) {
 // ── MODULE 6B: BOOTH MODE ──
 const boothGame = {
   key: 'boothWispRunner',
+  gain: 16, trim: 0.7,
   pad: { 1: 'Escape', 4: 'KeyQ', 5: 'KeyE', 9: 'KeyP' }, // the rest: arrows and SPACE
   lang: () => ['EN', 'ES', 'PT'][G.lang],
   setLang(code) { G.lang = LANG[code]; markLang(); },
@@ -582,17 +590,26 @@ const booth = !BOOTH ? null : (() => {
     back: ['Back to the game', 'Volver al juego', 'Voltar ao jogo'],
     clear: ["Clear today's board", 'Borrar la tabla de hoy', 'Apagar o ranking de hoje'],
     sure: ['ENTER again to clear', 'ENTER otra vez para borrar', 'ENTER de novo para apagar'],
-    close: ['Close: Cmd+Q or Alt+F4', 'Cerrar: Cmd+Q o Alt+F4', 'Fechar: Cmd+Q ou Alt+F4'],
+    close: ['Hold Cmd+Q (Mac) or Alt+F4 (Windows)', 'Mantén Cmd+Q (Mac) o Alt+F4 (Windows)', 'Segure Cmd+Q (Mac) ou Alt+F4 (Windows)'],
+    stop: ['Then S in the other window, within 5 s', 'Luego S en la otra ventana, antes de 5 s', 'Depois S na outra janela, em até 5 s'],
     unsaved: ['The board is not being saved.', 'La tabla no se está guardando.', 'O ranking não está sendo salvo.'],
   };
   const held = new Set(), pad = new Map(), home = boothGame.lang();
-  let idle = 0, hold = 0, data = { rev: 0, days: {} }; // days: { '2027-03-10': [{ name, score }, ...] }
+  let idle = 0, hold = 0, fromPad = false, data = { rev: 0, days: {} }; // days: { '2027-03-10': [{ name, score }, ...] }
   const me = {
     phase: 'attract', // attract, help, play, over, initials
     age: 0, // steps in this phase
     clock: 0, timeUp: false, letters: [], slot: 0, saved: true,
+    signed: -1, // row just signed, lit for 8 s
+    padUsed: false, // by this visitor: the hints name its button too
     staff: null, // open panel: { row, day, sure }
     text: key => TEXT[key][['EN', 'ES', 'PT'].indexOf(boothGame.lang())],
+    hint: () => me.text('hint').replace('ENTER', me.padUsed ? 'ENTER / A' : 'ENTER'),
+    lit: () => me.age < 480 ? me.signed : -1,
+    withPlayer() { // today's board with the row being signed in its place
+      const list = [...me.board()]; list.splice(me.rank() - 1, 0, { name: me.letters.join(''), score: boothGame.score() });
+      return list.slice(0, 5);
+    },
     time: () => { const s = Math.ceil(me.clock / 60); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; },
     today: () => { const d = new Date(); return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(n => String(n).padStart(2, '0')).join('-'); },
     dates: () => [me.today(), ...Object.keys(data.days).filter(d => d !== me.today()).sort().reverse()], // today first
@@ -604,6 +621,7 @@ const booth = !BOOTH ? null : (() => {
     key(e) { // true: the game must not see this key
       if (!e.metaKey && !(e.altKey && e.code === 'F4')) e.preventDefault(); // the ways to close stay
       if (!e.repeat) idle = 0;
+      if (fromPad) me.padUsed = true;
       held.add(e.code);
       if (/^(Control|Shift|Alt|Meta|OS|Audio|Media|F\d)|Lock$/.test(e.code)) return true;
       if (me.phase === 'play' && !me.staff) return false;
@@ -615,7 +633,7 @@ const booth = !BOOTH ? null : (() => {
         else if (left) s.day = Math.min(s.day + 1, me.dates().length - 1); // older
         else if (right) s.day = Math.max(s.day - 1, 0);
         else if (e.code === 'Escape' || enter && s.row === 0) me.staff = null;
-        else if (enter && !sure) s.sure = true;
+        else if (enter && !sure) { s.sure = true; s.day = 0; } // what will be cleared is on screen
         else if (enter) { delete data.days[me.today()]; s.day = 0; store(); }
       } else if (me.phase === 'attract') {
         if (left || right) boothGame.turnLang(left ? -1 : 1);
@@ -625,11 +643,11 @@ const booth = !BOOTH ? null : (() => {
       } else if (me.phase === 'over') {
         if (me.age < GUARD) return true; // still hitting the keys of the game
         if (me.rank()) { me.letters = ['A', 'A', 'A']; me.slot = 0; go('initials'); } else attract();
-      } else {
+      } else if (me.age >= GUARD) {
         if (up || down) me.letters[me.slot] = ABC[(ABC.indexOf(me.letters[me.slot]) + (up ? 1 : ABC.length - 1)) % ABC.length];
         else if (left || e.code === 'Backspace') me.slot = Math.max(0, me.slot - 1);
         else if (right || e.code === 'Space' && me.slot < 2) me.slot = Math.min(2, me.slot + 1);
-        else if (enter || e.code === 'Space') { sign(); attract(); }
+        else if (enter || e.code === 'Space') attract(sign());
         else if (/^[a-z0-9]$/i.test(e.key)) { me.letters[me.slot] = e.key.toUpperCase(); me.slot = Math.min(2, me.slot + 1); }
       }
       return true;
@@ -643,7 +661,7 @@ const booth = !BOOTH ? null : (() => {
       idle = held.size && me.phase === 'play' && !me.staff ? 0 : idle + 1; // outside a turn, something lying on the keyboard is not a visitor
       hold = held.has('KeyB') && [/^Control/, /^Shift/].every(k => [...held].some(c => k.test(c))) ? hold + 1 : 0;
       if (hold === HOLD) me.staff = { row: 0, day: 0, sure: false };
-      if (idle >= IDLE) { if (me.phase === 'over' || me.phase === 'initials') sign(); attract(); } // a finished turn nobody signs stays as AAA
+      if (idle >= IDLE) attract(me.phase === 'over' || me.phase === 'initials' ? sign() : -1); // a finished turn nobody signs stays as AAA
       if (me.staff || me.phase !== 'play') return false;
       if (--me.clock <= 0) { me.timeUp = true; boothGame.end(); }
       if (boothGame.over()) go('over');
@@ -651,12 +669,13 @@ const booth = !BOOTH ? null : (() => {
     },
   };
   function go(phase) { me.phase = phase; me.age = 0; }
-  function attract() { me.staff = null; me.clock = idle = 0; boothGame.attract(); boothGame.setLang(home); go('attract'); }
+  function attract(signed = -1) { me.signed = signed; me.padUsed = false; me.staff = null; me.clock = idle = 0; boothGame.attract(); boothGame.setLang(home); go('attract'); }
   function sign() {
     const place = me.rank(), name = me.phase === 'initials' ? me.letters.join('') : 'AAA';
-    if (!place) return;
+    if (!place) return -1;
     const list = [...me.board()]; list.splice(place - 1, 0, { name, score: boothGame.score() });
     data.days[me.today()] = list.slice(0, 5); store();
+    return place - 1;
   }
   // Chrome writes localStorage to disk seconds later, so a crash right after a turn could lose it. A copy goes to
   // IndexedDB, flushed at once; the newer of the two wins at start
@@ -684,7 +703,7 @@ const booth = !BOOTH ? null : (() => {
       const [x = 0, y = 0] = p.axes;
       if (x < -0.5) now.add('ArrowLeft'); if (x > 0.5) now.add('ArrowRight'); if (y < -0.5) now.add('ArrowUp'); if (y > 0.5) now.add('ArrowDown');
     }
-    const send = (type, code, repeat) => document.dispatchEvent(new KeyboardEvent(type, { code, key: code, repeat }));
+    const send = (type, code, repeat) => { fromPad = true; document.dispatchEvent(new KeyboardEvent(type, { code, key: code, repeat })); fromPad = false; };
     for (const code of pad.keys()) if (!now.has(code)) { pad.delete(code); send('keyup', code); }
     for (const code of now) { const n = pad.get(code) || 0; pad.set(code, n + 1); if (!n || n > 24 && n % 6 === 0) send('keydown', code, n > 0); }
   }
@@ -695,6 +714,15 @@ const booth = !BOOTH ? null : (() => {
   window.addEventListener('contextmenu', e => e.preventDefault());
   return me;
 })();
+// Everything the game plays goes out here. At a stand, louder and through a limiter: a hall is not a living room
+function audioOut(ctx) {
+  if (!BOOTH) return ctx.destination;
+  const gain = ctx.createGain(), limit = ctx.createDynamicsCompressor(), out = ctx.createGain();
+  gain.gain.value = boothGame.gain; limit.threshold.value = -12; limit.knee.value = 0; limit.ratio.value = 20; limit.attack.value = 0.001; limit.release.value = 0.1;
+  out.gain.value = boothGame.trim; gain.connect(limit); limit.connect(out); out.connect(ctx.destination);
+  return gain;
+}
+const num = (n, width = 0) => BOOTH ? n.toLocaleString('en-US') : String(n).padStart(width, '0'); // one score format at a stand
 
 // ── MODULE 7: TECHNICIAN ──
 const tech = {
@@ -1978,6 +2006,7 @@ function drawSky(ctx, cityIdx, dx = 0) {
     for (const o of [0, Math.PI]) for (let i = 8; i < 150; i++) if (i & 1) ctx.fillRect(snap(x + 336 + dx * 2 + Math.cos(t * 0.8 + o) * i * 2), snap(y + 78 + Math.sin(t * 0.8 + o) * i * 0.5 - i * 0.3), 2, 2);
   }
   for (let i = 0; i < 4; i++) { const c = baked('cloud' + cityIdx + i, () => bakeCloud(cityIdx, i)); ctx.drawImage(c, snap((t * (5 + i * 2) + i * 290 + cam.x * 0.12) % (CW + 260) - 200 + (cam.x * 0.12 < -400 ? 1200 : 0)), 44 + (i * 53) % 96); }
+  if (dx) ctx.drawImage(bg, 330 + dx * 2, 78, 12, 166, x + 330 + dx * 2, y + 78, 12, 166); // on the title the Faro stands in front of the clouds
   if (G.weather === 'heat' && !FX.reduced) for (let i = 0; i < 22; i++) { // heat haze: only the far city trembles
     const off = round(Math.sin(t * 5 + i * 0.8) * 1.4) * 2; if (off) ctx.drawImage(bg, 0, 250 - y + i * 6, BG_W * 2, 6, x + off, 250 + i * 6, BG_W * 2, 6);
   }
@@ -2177,16 +2206,22 @@ function drawHUD(ctx) {
   icon(ctx, 'helmet', 32, 20, helmetIdx()); say(ctx, getCareerTitle(), 54, 27);
   // Centre block, laid out from its real width: names differ a lot between cities and languages
   const city = CITY_DATA[G.cityIdx].name[G.lang], lv = `Lv.${G.level}`, time = `${Math.floor(G.timer / 60)}:${('0' + Math.floor(G.timer % 60)).slice(-2)}`, done = `${G.installed}/${G.required}`;
-  let x = CW / 2 - (textWidth(city, { b: 1 }) + textWidth(lv) + textWidth(time, { b: 1 }) + textWidth(done, { b: 1 }) + 136) / 2;
-  say(ctx, city, x, 27, { b: 1 }); x += textWidth(city, { b: 1 }) + 20;
-  say(ctx, lv, x, 27, { c: C.soft }); x += textWidth(lv) + 36;
-  icon(ctx, 'clock', x, 20); x += 18; say(ctx, time, x, 27, { b: 1, c: blinkOff ? '#a88a3a' : low ? C.warn : C.cream }); x += textWidth(time, { b: 1 }) + 38;
-  icon(ctx, 'bars', x, 20); say(ctx, done, x + 20, 27, { b: 1 });
+  if (BOOTH) { // no level number: the clock is twice as big
+    const big = { s: 2, c: blinkOff ? C.orange : low ? C.warn : C.cream }, tw = textWidth(time, big); let x = CW / 2 - (textWidth(city, { b: 1 }) + tw + 130) / 2;
+    say(ctx, city, x, 27, { b: 1 }); x += textWidth(city, { b: 1 }) + 24; say(ctx, time, x, 34, big); x += tw + 28; icon(ctx, 'bars', x, 20); say(ctx, done, x + 20, 27, { b: 1 });
+  } else {
+    let x = CW / 2 - (textWidth(city, { b: 1 }) + textWidth(lv) + textWidth(time, { b: 1 }) + textWidth(done, { b: 1 }) + 136) / 2;
+    say(ctx, city, x, 27, { b: 1 }); x += textWidth(city, { b: 1 }) + 20;
+    say(ctx, lv, x, 27, { c: C.soft }); x += textWidth(lv) + 36;
+    icon(ctx, 'clock', x, 20); x += 18; say(ctx, time, x, 27, { b: 1, c: blinkOff ? '#a88a3a' : low ? C.warn : C.cream }); x += textWidth(time, { b: 1 }) + 38;
+    icon(ctx, 'bars', x, 20); say(ctx, done, x + 20, 27, { b: 1 });
+  }
   if (G.weather) icon(ctx, G.weather, CW - 96, 20);
   icon(ctx, 'turn', CW - 54, 20); say(ctx, 'NESW'[G.rotation], CW - 34, 27, { b: 1 });
   for (let i = 0; i < 3; i++) icon(ctx, i < G.lives ? 'heart' : 'heartEmpty', 28 + i * 26, CH - 20);
-  say(ctx, `${T('score')}: ${G.score.toLocaleString()}`, 106, CH - 13, { b: 1 });
-  say(ctx, `★ HI: ${G.hiScore.toLocaleString()}`, CW - 76, CH - 13, { a: 'right', c: C.warn });
+  const shown = n => BOOTH ? num(n) : n.toLocaleString();
+  say(ctx, `${T('score')}: ${shown(G.score)}`, 106, CH - 13, { b: 1 });
+  say(ctx, `★ HI: ${shown(G.hiScore)}`, CW - 76, CH - 13, { a: 'right', c: C.warn });
   ctx.fillStyle = C.cyan; ctx.fillRect(CW - 60, CH - 32, 44, 24); say(ctx, ['EN', 'ES', 'PT'][G.lang], CW - 38, CH - 13, { a: 'center', b: 1, c: C.ink });
   drawMinimap(ctx);
 }
@@ -2307,28 +2342,30 @@ function drawLangs(ctx, x, ly, w) {
 }
 
 // Booth mode screens
-function boardRows(ctx, list, x, y, w, gap) {
+function boardRows(ctx, list, x, y, w, gap, lit = -1) {
   if (!list.length) return wrap(booth.text('empty'), w).forEach((l, i) => say(ctx, l, x, y + gap + i * 26));
   list.forEach((r, i) => {
-    const o = { b: 1, c: i ? C.cream : C.warn };
-    say(ctx, `${i + 1}`, x, y + i * gap, { b: 1, c: i ? C.soft : C.warn }); say(ctx, r.name, x + 36, y + i * gap, o);
-    say(ctx, r.score.toLocaleString('en-US'), x + w, y + i * gap, { ...o, a: 'right' });
+    const o = { b: 1, c: i && i !== lit ? C.cream : C.warn };
+    if (i === lit) { ctx.fillStyle = '#30498c'; ctx.fillRect(x - 12, y + i * gap - 21, w + 24, 28); ctx.fillStyle = C.cyan; ctx.fillRect(x - 12, y + i * gap - 21, w + 24, 2); ctx.fillRect(x - 12, y + i * gap + 5, w + 24, 2); }
+    say(ctx, `${i + 1}`, x, y + i * gap, { b: 1, c: o.c === C.cream ? C.soft : C.warn }); say(ctx, r.name, x + 36, y + i * gap, o);
+    say(ctx, num(r.score), x + w, y + i * gap, { ...o, a: 'right' });
   });
 }
 function drawBoothStart(ctx) { // today's board takes the place of the menu
   const x = 40, y = 186, w = 372;
-  panel(ctx, x, y, w, 284);
+  panel(ctx, x, y, w, 254);
   say(ctx, booth.text('board'), x + 24, y + 36, { b: 1, c: C.warn });
-  boardRows(ctx, booth.board(), x + 24, y + 70, w - 48, 31);
+  boardRows(ctx, booth.board(), x + 24, y + 70, w - 48, 31, booth.lit());
   drawLangs(ctx, x, y + 232, w);
-  say(ctx, booth.text('any'), x + w / 2, y + 264, { a: 'center', b: 1, c: blink() });
+  ctx.fillStyle = C.ink; ctx.fillRect(0, 546, CW, 64); ctx.fillStyle = C.cyan; ctx.fillRect(0, 546, CW, 2);
+  say(ctx, booth.text('any'), CW / 2, 594, { a: 'center', s: 2, c: blink() }); // reads from two metres
 }
 function drawInitials(ctx) {
   drawDiorama(ctx); dim(ctx);
-  const w = 560, x = (CW - w) / 2, y = 150, cx = CW / 2;
+  const w = 600, x = (CW - w) / 2, y = 150, cx = CW / 2;
   panel(ctx, x, y, w, 340);
   say(ctx, booth.text('rank').replace('%N%', booth.rank()), cx, y + 66, { a: 'center', s: 2, b: 0, c: C.warn }); // thin: in bold the # fills up
-  say(ctx, G.score.toLocaleString('en-US'), cx, y + 100, { a: 'center', b: 1 });
+  say(ctx, num(G.score), cx, y + 100, { a: 'center', b: 1 });
   say(ctx, booth.text('initials'), cx, y + 138, { a: 'center' });
   booth.letters.forEach((ch, i) => {
     const on = i === booth.slot, bx = cx - 112 + i * 80, by = y + 176;
@@ -2336,24 +2373,34 @@ function drawInitials(ctx) {
     say(ctx, ch, bx + 32, by + 52, { a: 'center', s: 2, c: on ? C.warn : C.cream });
     if (on) for (let k = 0; k < 6; k++) { ctx.fillStyle = C.cyan; ctx.fillRect(bx + 30 - k * 2, by - 18 + k * 2, 4 + k * 4, 2); ctx.fillRect(bx + 30 - k * 2, by + 92 - k * 2, 4 + k * 4, 2); }
   });
-  say(ctx, booth.text('hint'), cx, y + 310, { a: 'center', c: C.soft });
+  say(ctx, booth.hint(), cx, y + 310, { a: 'center', c: C.soft });
+}
+function drawFirstHelp(ctx) { // four steps are enough to start; the full help is on H
+  const x = 50, y = 50, w = 860;
+  panel(ctx, x, y, w, 540, T('boothHelp'));
+  ['helmet', 'ladder', 'dish', 'lock'].forEach((name, i) => {
+    const cy = y + 100 + i * 92;
+    ctx.save(); ctx.imageSmoothingEnabled = false; ctx.translate(x + 66, cy); ctx.scale(3, 3); icon(ctx, name, 0, 0); ctx.restore();
+    say(ctx, T('boothStep' + (i + 1)), x + 126, cy + 14, { s: 2, b: 0 });
+  });
+  say(ctx, booth.text('any'), CW / 2, y + 496, { a: 'center', s: 2, c: booth.age < 60 ? C.soft : blink() });
 }
 function drawStaff(ctx) {
   dim(ctx);
-  const s = booth.staff, w = 520, x = (CW - w) / 2, y = 90, cx = CW / 2, dates = booth.dates(), date = dates[s.day];
+  const s = booth.staff, w = 600, x = (CW - w) / 2, y = 90, cx = CW / 2, dates = booth.dates(), date = dates[s.day];
   panel(ctx, x, y, w, 460, booth.text('staff'));
   say(ctx, date, cx, y + 76, { a: 'center', b: 1, c: C.cyan });
   if (s.day < dates.length - 1) say(ctx, '←', cx - 110, y + 76, { c: C.cyan });
   if (s.day > 0) say(ctx, '→', cx + 96, y + 76, { c: C.cyan });
-  boardRows(ctx, booth.board(date), x + 90, y + 116, w - 180, 28);
+  boardRows(ctx, booth.board(date), x + 130, y + 116, w - 260, 28);
   ctx.fillStyle = '#4a6cb4'; ctx.fillRect(x + 12, y + 250, w - 24, 2);
   [booth.text('back'), booth.text(s.sure ? 'sure' : 'clear')].forEach((label, i) => {
     const on = s.row === i, row = y + 264 + i * 44;
     if (on) { ctx.fillStyle = C.cyan; ctx.fillRect(x + 12, row, w - 24, 38); }
     say(ctx, label, x + 36, row + 26, { b: 1, c: on ? C.ink : C.cream });
   });
-  say(ctx, booth.text('close'), x + 36, y + 378, { b: 1, c: C.soft });
-  if (!booth.saved) say(ctx, booth.text('unsaved'), cx, y + 428, { a: 'center', b: 1, c: C.bad });
+  say(ctx, booth.text('close'), x + 36, y + 372); say(ctx, booth.text('stop'), x + 36, y + 398);
+  if (!booth.saved) say(ctx, booth.text('unsaved'), cx, y + 438, { a: 'center', b: 1, c: C.bad });
 }
 
 function drawConfirmNew(ctx) {
@@ -2454,10 +2501,10 @@ function drawLevelClear(ctx) {
   say(ctx, T('levelClear'), CW / 2, y + 88, { a: 'center', s: 2, c: C.ok });
   progress(ctx, G.levelInCity + 1, CW / 2, y + 114);
   const row = (label, n, yy, o) => { say(ctx, label, x + 90, yy, o); say(ctx, n, x + w - 90, yy, { ...o, a: 'right' }); };
-  row(`${T('level')} ${G.level}`, '+2,000', y + 146, {}); row(T('time'), '+' + G.bonus.time.toLocaleString(), y + 168, {});
+  row(`${T('level')} ${G.level}`, '+2,000', y + 146, {}); row(T('time'), '+' + (BOOTH ? num(G.bonus.time) : G.bonus.time.toLocaleString()), y + 168, {});
   if (G.bonus.links) row(T('allExcellent'), '+3,000', y + 190, { c: C.warn });
   ctx.fillStyle = '#4a6cb4'; ctx.fillRect(x + 90, y + 198, w - 180, 2);
-  row(T('score'), G.score.toLocaleString(), y + 222, { b: 1 });
+  row(T('score'), BOOTH ? num(G.score) : G.score.toLocaleString(), y + 222, { b: 1 });
 
   // What's next
   const next = city.levels[G.levelInCity + 1];
@@ -2472,7 +2519,7 @@ function drawGameOver(ctx) {
   const w = 520, x = (CW - w) / 2, y = 208;
   panel(ctx, x, y, w, 224);
   say(ctx, T('gameOver'), CW / 2, y + 72, { a: 'center', s: 2, c: C.bad });
-  say(ctx, `${T('score')}: ${G.score.toLocaleString()}`, CW / 2, y + 116, { a: 'center', b: 1 });
+  say(ctx, `${T('score')}: ${BOOTH ? num(G.score) : G.score.toLocaleString()}`, CW / 2, y + 116, { a: 'center', b: 1 });
   if (!BOOTH) say(ctx, `★ HI: ${G.hiScore.toLocaleString()}`, CW / 2, y + 146, { a: 'center', c: C.warn });
   else if (booth.timeUp) say(ctx, booth.text('timeUp'), CW / 2, y + 150, { a: 'center', b: 1, c: C.warn });
   if (!BOOTH || booth.age > 60) say(ctx, BOOTH ? booth.text('any') : T('press'), CW / 2, y + 194, { a: 'center', c: blink() });
@@ -2489,8 +2536,9 @@ function drawPaused(ctx) {
 function drawInstructions(ctx) {
   if (G.prevState === STATES.TITLE || !currentMap) drawDiorama(ctx); else { drawSky(ctx, G.cityIdx); drawMap(ctx); }
   dim(ctx);
+  if (BOOTH && booth.phase === 'help') return drawFirstHelp(ctx);
   const x = 20, y = 8, w = 920;
-  panel(ctx, x, y, w, 624, T('instructions'));
+  panel(ctx, x, y, w, 624, BOOTH ? T('boothHelp') : T('instructions'));
   // The legend uses the game's own sprites
   const small = (c, cx, cy) => ctx.drawImage(c, snap(cx - c.width / 2), snap(cy - c.height / 2));
   const lines = [
@@ -2517,9 +2565,8 @@ function drawInstructions(ctx) {
     const gx = 40 + i * 298; ctx.fillStyle = c; ctx.fillRect(gx, 554, 270, 4);
     say(ctx, range, gx, 580, { c }); say(ctx, `${T(q)} ${mult}`, gx + 270, 580, { a: 'right', c });
   });
-  const first = BOOTH && booth.phase === 'help';
-  say(ctx, first ? booth.text('any') : 'H / ESC / ENTER', CW / 2, 614, { a: 'center', c: blink() });
-  if (BOOTH && !first) say(ctx, booth.time(), x + w - 24, y + 30, { a: 'right', b: 1, c: C.warn }); // help opened during the turn: the clock goes on
+  say(ctx, 'H / ESC / ENTER', CW / 2, 614, { a: 'center', c: blink() });
+  if (BOOTH) say(ctx, booth.time(), x + w - 20, y + 34, { a: 'right', s: 2, c: C.warn }); // help opened during the turn: the clock goes on
 }
 
 // ── MODULE 20: GAME UPDATE ──
